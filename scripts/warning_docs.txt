@@ -1904,8 +1904,10 @@ endmodule
 
 -Wedge-path-no-data-source
 An edge identifier (posedge, negedge, or edge) on a specify path is only allowed
-on edge-sensitive paths, which the LRM grammar requires to have a data source
-expression. Some tools accept edge identifiers on simple paths anyway.
+on edge-sensitive paths, which the IEEE 1800-2017 grammar requires to have a data
+source expression. Some tools accept edge identifiers on simple paths anyway.
+IEEE 1800-2023 allows edge-sensitive paths without a data source, so this is only
+reported for earlier language versions.
 ```
 module m(input clk, d, output q);
     specify

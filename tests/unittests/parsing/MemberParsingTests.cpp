@@ -873,6 +873,27 @@ endmodule
     CHECK(diagnostics[3].code == diag::IfNoneEdgeSensitive);
 }
 
+TEST_CASE("Specify edge identifiers without a data source in 1800-2023") {
+    auto& text = R"(
+module m(input clk, d, output out);
+    specify
+        (posedge clk => out) = 1;
+        (negedge clk *> out) = 1;
+        (edge clk => out) = 1;
+        ifnone (edge clk => out) = 1;
+        ifnone (posedge clk => (out : d)) = 1;
+        ifnone (clk => out) = 1;
+    endspecify
+endmodule
+)";
+
+    parseCompilationUnit(text, LanguageVersion::v1800_2023);
+
+    REQUIRE(diagnostics.size() == 2);
+    CHECK(diagnostics[0].code == diag::IfNoneEdgeSensitive);
+    CHECK(diagnostics[1].code == diag::IfNoneEdgeSensitive);
+}
+
 TEST_CASE("PATHPULSE$ specparams") {
     auto& text = R"(
 module m;

@@ -3523,9 +3523,10 @@ PathDeclarationSyntax& Parser::parsePathDeclaration() {
         suffix = &factory.simplePathSuffix(outputs);
         checkTerminals(outputs, isFull);
 
-        // Edge identifiers are only allowed on edge-sensitive paths,
-        // which require a data source expression [A.7.2].
-        if (edge)
+        // Edge identifiers are only allowed on edge-sensitive paths. Before 1800-2023
+        // those require a data source expression [1800-2017 A.7.4]; 1800-2023 adds
+        // edge-sensitive path forms without one [A.7.2].
+        if (edge && parseOptions.languageVersion < LanguageVersion::v1800_2023)
             addDiag(diag::EdgePathNoDataSource, edge.range()) << suffix->sourceRange();
     }
 
@@ -3709,6 +3710,14 @@ MemberSyntax* Parser::parseSpecifyItem() {
             if (path.desc->suffix->kind == SyntaxKind::EdgeSensitivePathSuffix) {
                 addDiag(diag::IfNoneEdgeSensitive, keyword.range())
                     << path.desc->suffix->sourceRange();
+            }
+            else if (path.desc->edgeIdentifier &&
+                     parseOptions.languageVersion >= LanguageVersion::v1800_2023) {
+                // In 1800-2023 an edge identifier without a data source still makes
+                // this an edge-sensitive path, and ifnone only allows simple
+                // module paths [A.7.2]. Earlier versions report EdgePathNoDataSource.
+                addDiag(diag::IfNoneEdgeSensitive, keyword.range())
+                    << path.desc->edgeIdentifier.range();
             }
 
             return &factory.ifNonePathDeclaration(nullptr, keyword, path);
