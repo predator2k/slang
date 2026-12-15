@@ -3411,7 +3411,10 @@ SpecparamDeclarationSyntax& Parser::parseSpecparam(AttrList attr, SyntaxKind par
     if (dim)
         dims.push_back(dim);
 
-    auto& type = factory.implicitType(Token(), {alloc, dims}, placeholderToken());
+    // specparam takes an optional packed_dimension [A.2.1.1].
+    SyntaxList<VariableDimensionSyntax> dimList{alloc, dims};
+    checkPackedDimensions(dimList);
+    auto& type = factory.implicitType(Token(), dimList, placeholderToken());
 
     Token semi;
     SmallVector<TokenOrSyntax, 4> buffer;

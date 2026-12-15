@@ -2254,3 +2254,32 @@ endmodule
     CHECK(collector.exprs[1]->left->as<BinaryBinsSelectExprSyntax>().op.kind ==
           TokenKind::DoubleAnd);
 }
+
+TEST_CASE("Packed dimension and enum range syntax errors") {
+    auto& text = R"(
+module m;
+    integer [31:0] a;
+    logic [3] b;
+    wire [3] c;
+    specparam [3] d = 1;
+    enum logic [1:0][1:0] { E1 } e;
+    enum { F1[-1], F2[2][3], F3[0:1] } f;
+    struct packed { logic x; } [3] g;
+    logic [3:0] h;
+    logic i [3];
+    int j[];
+endmodule
+)";
+
+    parseCompilationUnit(text);
+
+    REQUIRE(diagnostics.size() == 8);
+    CHECK(diagnostics[0].code == diag::PackedDimsOnPredefinedType);
+    CHECK(diagnostics[1].code == diag::PackedDimsRequireFullRange);
+    CHECK(diagnostics[2].code == diag::PackedDimsRequireFullRange);
+    CHECK(diagnostics[3].code == diag::PackedDimsRequireFullRange);
+    CHECK(diagnostics[4].code == diag::EnumBaseMultiDimensional);
+    CHECK(diagnostics[5].code == diag::EnumRangeLiteral);
+    CHECK(diagnostics[6].code == diag::EnumRangeMultiDimensional);
+    CHECK(diagnostics[7].code == diag::PackedDimsRequireFullRange);
+}

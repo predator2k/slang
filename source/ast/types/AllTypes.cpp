@@ -23,6 +23,7 @@
 #include "slang/diagnostics/ExpressionsDiags.h"
 #include "slang/diagnostics/LookupDiags.h"
 #include "slang/diagnostics/NumericDiags.h"
+#include "slang/diagnostics/ParserDiags.h"
 #include "slang/diagnostics/TypesDiags.h"
 #include "slang/numeric/MathUtils.h"
 #include "slang/syntax/AllSyntax.h"
@@ -326,14 +327,9 @@ void EnumType::declareValues(const Scope& scope, const EnumTypeSyntax& syntax,
             addValue(*member, std::nullopt, true);
         }
         else {
-            if (member->dimensions.size() > 1) {
-                context.addDiag(diag::EnumRangeMultiDimensional, member->dimensions.sourceRange());
-            }
-
-            if (!isLiteralRange(*member->dimensions[0])) {
-                context.addDiag(diag::EnumRangeLiteral, member->dimensions[0]->sourceRange());
+            // The parser reports ranges that are multidimensional or not literals.
+            if (!isLiteralRange(*member->dimensions[0]))
                 continue;
-            }
 
             auto dim = context.evalUnpackedDimension(*member->dimensions[0]);
             if (!dim.isRange())
@@ -413,10 +409,11 @@ const Type& EnumType::create(const EnumDeclaration& decl, const ASTContext& type
         base = &comp.getType(bts, context);
         cb = &base->getCanonicalType();
         if (!cb->isError()) {
-            // Error if the named type is invalid for an enum base type. Other invalid types
-            // will have been diagnosed already by the parser.
+            // Error if the named type is invalid for an enum base type. Other invalid types,
+            // including integer types with more than one packed dimension, will have been
+            // diagnosed already by the parser.
             if (!cb->isSimpleBitVector()) {
-                if (bts.kind == SyntaxKind::NamedType || IntegerTypeSyntax::isKind(bts.kind))
+                if (bts.kind == SyntaxKind::NamedType)
                     context.addDiag(diag::InvalidEnumBase, bts.sourceRange()) << *base;
                 cb = &comp.getErrorType();
             }

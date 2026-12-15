@@ -24,6 +24,7 @@
 #include "slang/diagnostics/DeclarationsDiags.h"
 #include "slang/diagnostics/ExpressionsDiags.h"
 #include "slang/diagnostics/NumericDiags.h"
+#include "slang/diagnostics/ParserDiags.h"
 #include "slang/diagnostics/StatementsDiags.h"
 #include "slang/diagnostics/TypesDiags.h"
 #include "slang/syntax/AllSyntax.h"
@@ -411,10 +412,17 @@ EvaluatedDimension ASTContext::evalDimension(const VariableDimensionSyntax& synt
             case SyntaxKind::WildcardDimensionSpecifier:
                 result.kind = DimensionKind::Associative;
                 break;
-            case SyntaxKind::RangeDimensionSpecifier:
-                evalRangeDimension(*syntax.specifier->as<RangeDimensionSpecifierSyntax>().selector,
-                                   isPacked, result);
+            case SyntaxKind::RangeDimensionSpecifier: {
+                auto& selector = *syntax.specifier->as<RangeDimensionSpecifierSyntax>().selector;
+                if (isPacked && selector.kind == SyntaxKind::BitSelect) {
+                    // The parser reports packed dimensions in a data type that
+                    // aren't a full range.
+                    result.kind = DimensionKind::Unknown;
+                    break;
+                }
+                evalRangeDimension(selector, isPacked, result);
                 break;
+            }
             default:
                 SLANG_UNREACHABLE;
         }

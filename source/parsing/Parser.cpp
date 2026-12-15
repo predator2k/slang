@@ -439,6 +439,39 @@ SyntaxList<VariableDimensionSyntax> Parser::parseDimensionList() {
     return SyntaxList<VariableDimensionSyntax>(alloc, buffer);
 }
 
+static bool isLiteralEnumRange(const VariableDimensionSyntax& syntax) {
+    if (!syntax.specifier || syntax.specifier->kind != SyntaxKind::RangeDimensionSpecifier)
+        return false;
+
+    auto isLiteral = [](const ExpressionSyntax& expr) {
+        return expr.kind == SyntaxKind::IntegerLiteralExpression ||
+               expr.kind == SyntaxKind::IntegerVectorExpression;
+    };
+
+    auto& sel = *syntax.specifier->as<RangeDimensionSpecifierSyntax>().selector;
+    if (sel.kind == SyntaxKind::BitSelect)
+        return isLiteral(*sel.as<BitSelectSyntax>().expr);
+
+    if (sel.kind == SyntaxKind::SimpleRangeSelect) {
+        auto& range = sel.as<RangeSelectSyntax>();
+        return isLiteral(*range.left) && isLiteral(*range.right);
+    }
+
+    return false;
+}
+
+void Parser::checkPackedDimensions(SyntaxList<VariableDimensionSyntax> dims) {
+    // A packed_dimension is a constant range or an unsized dimension [A.2.5],
+    // so a single expression like [3] is a syntax error here.
+    for (auto dim : dims) {
+        if (dim->specifier && dim->specifier->kind == SyntaxKind::RangeDimensionSpecifier) {
+            auto& selector = *dim->specifier->as<RangeDimensionSpecifierSyntax>().selector;
+            if (selector.kind == SyntaxKind::BitSelect)
+                addDiag(diag::PackedDimsRequireFullRange, selector.sourceRange());
+        }
+    }
+}
+
 DotMemberClauseSyntax* Parser::parseDotMemberClause() {
     if (peek(TokenKind::Dot)) {
         auto dot = consume();
@@ -512,6 +545,9 @@ StructUnionTypeSyntax& Parser::parseStructUnion(SyntaxKind syntaxKind) {
     }
 
     auto dims = parseDimensionList();
+    if (packed || taggedOrSoft.kind == TokenKind::SoftKeyword)
+        checkPackedDimensions(dims);
+
     if (!packed) {
         // A soft union is packed even without the packed keyword [7.3.1].
         if (!dims.empty() && taggedOrSoft.kind != TokenKind::SoftKeyword) {
@@ -545,6 +581,13 @@ EnumTypeSyntax& Parser::parseEnum() {
         baseType = &parseDataType();
         if (!IntegerTypeSyntax::isKind(baseType->kind) && baseType->kind != SyntaxKind::NamedType)
             addDiag(diag::ExpectedEnumBase, baseType->getFirstToken().location());
+
+        // An integer_vector_type enum base takes at most one packed dimension [A.2.2.1].
+        if (IntegerTypeSyntax::isKind(baseType->kind)) {
+            auto& baseDims = baseType->as<IntegerTypeSyntax>().dimensions;
+            if (baseDims.size() > 1)
+                addDiag(diag::EnumBaseMultiDimensional, baseDims.sourceRange());
+        }
     }
 
     auto openBrace = expect(TokenKind::OpenBrace);
@@ -556,8 +599,23 @@ EnumTypeSyntax& Parser::parseEnum() {
     else
         declarators = parseDeclarators<isCloseBrace>(TokenKind::CloseBrace, closeBrace);
 
-    return factory.enumType(keyword, baseType, openBrace, declarators, closeBrace,
-                            parseDimensionList());
+    // The range of an enum_name_declaration is one or two integral_number
+    // literals [A.2.2.1].
+    for (auto decl : declarators) {
+        auto& memberDims = decl->dimensions;
+        if (memberDims.empty())
+            continue;
+
+        if (memberDims.size() > 1)
+            addDiag(diag::EnumRangeMultiDimensional, memberDims.sourceRange());
+
+        if (!isLiteralEnumRange(*memberDims[0]))
+            addDiag(diag::EnumRangeLiteral, memberDims[0]->sourceRange());
+    }
+
+    auto dims = parseDimensionList();
+    checkPackedDimensions(dims);
+    return factory.enumType(keyword, baseType, openBrace, declarators, closeBrace, dims);
 }
 
 DataTypeSyntax& Parser::parseDataType(bitmask<TypeOptions> options) {
@@ -569,7 +627,22 @@ DataTypeSyntax& Parser::parseDataType(bitmask<TypeOptions> options) {
     if (type != SyntaxKind::Unknown) {
         auto keyword = consume();
         auto signing = parseSigning();
-        return factory.integerType(type, keyword, signing, parseDimensionList());
+        auto dims = parseDimensionList();
+        if (!dims.empty()) {
+            switch (type) {
+                case SyntaxKind::BitType:
+                case SyntaxKind::LogicType:
+                case SyntaxKind::RegType:
+                    checkPackedDimensions(dims);
+                    break;
+                default:
+                    // An integer_atom_type takes no packed dimensions [A.2.2.1].
+                    addDiag(diag::PackedDimsOnPredefinedType, dims[0]->openBracket.location())
+                        << keyword.valueText();
+                    break;
+            }
+        }
+        return factory.integerType(type, keyword, signing, dims);
     }
 
     type = getKeywordType(kind);
@@ -632,6 +705,7 @@ DataTypeSyntax& Parser::parseDataType(bitmask<TypeOptions> options) {
 
     auto signing = parseSigning();
     auto dimensions = parseDimensionList();
+    checkPackedDimensions(dimensions);
 
     if ((options & TypeOptions::AllowImplicit) == 0)
         addDiag(diag::ImplicitNotAllowed, peek().location());

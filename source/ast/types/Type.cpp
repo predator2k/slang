@@ -15,7 +15,6 @@
 #include "slang/ast/types/TypePrinter.h"
 #include "slang/diagnostics/LookupDiags.h"
 #include "slang/diagnostics/TypesDiags.h"
-#include "slang/parsing/LexerFacts.h"
 #include "slang/syntax/AllSyntax.h"
 
 namespace slang::ast {
@@ -1357,14 +1356,8 @@ const Type& Type::fromSyntax(Compilation& compilation, const DataTypeSyntax& nod
         case SyntaxKind::LongIntType:
         case SyntaxKind::IntegerType:
         case SyntaxKind::TimeType: {
+            // The parser reports packed dimensions on these types; ignore them here.
             auto& its = node.as<IntegerTypeSyntax>();
-            if (!its.dimensions.empty()) {
-                // Error but don't fail out; just remove the dims and keep trucking
-                auto& diag = context.addDiag(diag::PackedDimsOnPredefinedType,
-                                             its.dimensions[0]->openBracket.location());
-                diag << LexerFacts::getTokenKindText(its.keyword.kind);
-            }
-
             if (!its.signing)
                 return compilation.getType(node.kind);
 

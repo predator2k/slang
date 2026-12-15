@@ -2719,7 +2719,7 @@ endmodule
 
     auto& diags = compilation.getAllDiagnostics();
     REQUIRE(diags.size() == 1);
-    CHECK(diags[0].code == diag::InvalidEnumBase);
+    CHECK(diags[0].code == diag::EnumBaseMultiDimensional);
 }
 
 TEST_CASE("Non-integral keyword enum base types don't crash") {
@@ -3018,7 +3018,9 @@ TEST_CASE("Dimension requires a constant range") {
     auto tree = SyntaxTree::fromText(R"(
 module m;
     typedef struct { int x; } s;
+    typedef logic t;
     logic [s] y;
+    t [s] z;
 endmodule
 )");
 
@@ -3026,8 +3028,9 @@ endmodule
     compilation.addSyntaxTree(tree);
 
     auto& diags = compilation.getAllDiagnostics();
-    REQUIRE(diags.size() == 1);
-    CHECK(diags[0].code == diag::DimensionRequiresConstRange);
+    REQUIRE(diags.size() == 2);
+    CHECK(diags[0].code == diag::PackedDimsRequireFullRange);
+    CHECK(diags[1].code == diag::DimensionRequiresConstRange);
 }
 
 TEST_CASE("Virtual interface with unknown interface name") {
