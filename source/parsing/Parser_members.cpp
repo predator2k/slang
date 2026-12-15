@@ -96,12 +96,41 @@ MemberSyntax& Parser::parseModule(AttrList attributes, SyntaxKind parentKind,
 
     auto endName = parseNamedBlockClause();
     checkBlockNames(header.name, endName);
+    checkBodyPortDeclarations(header, members);
 
     auto& result = factory.moduleDeclaration(declKind, attributes, header, members, endmodule,
                                              endName);
 
     meta.nodeMeta.emplace_back(&result, node);
     return result;
+}
+
+void Parser::checkBodyPortDeclarations(const ModuleHeaderSyntax& header,
+                                       SyntaxList<MemberSyntax> members) {
+    // A header without a port list, or with an ANSI port list, is a
+    // module_ansi_header, whose body only takes non_port_module_items [A.1.2].
+    if (header.ports && header.ports->kind != SyntaxKind::AnsiPortList)
+        return;
+
+    for (auto member : members) {
+        if (member->kind != SyntaxKind::PortDeclaration)
+            continue;
+
+        if (header.ports) {
+            addDiag(diag::PortDeclInANSIModule, member->sourceRange());
+            continue;
+        }
+
+        // Report just the first name in each declaration; it should be clear
+        // that the header has no ports at all.
+        for (auto decl : member->as<PortDeclarationSyntax>().declarators) {
+            auto name = decl->name.valueText();
+            if (!name.empty()) {
+                addDiag(diag::UnusedPortDecl, decl->sourceRange()) << name;
+                break;
+            }
+        }
+    }
 }
 
 AnonymousProgramSyntax& Parser::parseAnonymousProgram(AttrList attributes) {

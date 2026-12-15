@@ -93,7 +93,8 @@ TEST_CASE("Parameter ports") {
 }
 
 const MemberSyntax* parseModuleMember(const std::string& text, SyntaxKind kind) {
-    auto fullText = "module foo; " + text + " endmodule";
+    // Use a non-ANSI header so that port declarations are allowed in the body.
+    auto fullText = "module foo(foo, bar); " + text + " endmodule";
     const auto& module = parseModule(fullText);
 
     REQUIRE(module.kind == SyntaxKind::ModuleDeclaration);
@@ -2213,10 +2214,11 @@ endmodule
     CHECK(SyntaxPrinter::printFile(*tree) == text);
 
     auto& diags = tree->diagnostics();
-    REQUIRE(diags.size() == 3);
+    REQUIRE(diags.size() == 4);
     CHECK(diags[0].code == diag::DirectionOnInterfacePort);
     CHECK(diags[1].code == diag::DirectionOnInterfacePort);
     CHECK(diags[2].code == diag::DirectionOnInterfacePort);
+    CHECK(diags[3].code == diag::PortDeclInANSIModule);
 }
 
 TEST_CASE("Bins select expressions give && higher precedence than ||") {
@@ -2310,4 +2312,26 @@ endmodule
     CHECK(diagnostics[4].code == diag::PrimitivePortCountWrong);
     CHECK(diagnostics[5].code == diag::MixingOrderedAndNamedPorts);
     CHECK(diagnostics[6].code == diag::MixingOrderedAndNamedPorts);
+}
+
+TEST_CASE("Port declarations in the body of a module_ansi_header module") {
+    auto& text = R"(
+module m1;
+    input a, b;
+    output [1:0] c;
+endmodule
+module m2(input d);
+    input e;
+endmodule
+module m3(f);
+    input f;
+endmodule
+)";
+
+    parseCompilationUnit(text);
+
+    REQUIRE(diagnostics.size() == 3);
+    CHECK(diagnostics[0].code == diag::UnusedPortDecl);
+    CHECK(diagnostics[1].code == diag::UnusedPortDecl);
+    CHECK(diagnostics[2].code == diag::PortDeclInANSIModule);
 }

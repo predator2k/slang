@@ -273,6 +273,8 @@ private:
     syntax::SyntaxList<syntax::VariableDimensionSyntax> parseDimensionList();
     void checkPackedDimensions(syntax::SyntaxList<syntax::VariableDimensionSyntax> dims);
     void checkGateTerminals(Token gateType, const syntax::HierarchicalInstanceSyntax& instance);
+    void checkBodyPortDeclarations(const syntax::ModuleHeaderSyntax& header,
+                                   syntax::SyntaxList<syntax::MemberSyntax> members);
     syntax::StructUnionTypeSyntax& parseStructUnion(syntax::SyntaxKind syntaxKind);
     syntax::EnumTypeSyntax& parseEnum();
     syntax::DataTypeSyntax& parseDataType(bitmask<TypeOptions> options = {});

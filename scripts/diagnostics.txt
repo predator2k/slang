@@ -358,6 +358,8 @@ error MixingOrderedAndNamedPorts "mixing ordered and named port connections is n
 error PrimitivePortCountWrong "wrong number of port connections for '{}' instance ({} given, expected {})"
 error InvalidPrimitivePortConn "only simple expressions are allowed for primitive port connections"
 error InvalidNGateCount "instance of '{}' requires at least one input and one output connection"
+error PortDeclInANSIModule "can't use port declaration in module with ANSI style port list"
+error UnusedPortDecl "port declaration '{}' does not match any port in the module's port list"
 
 subsystem Declarations
 error LocalParamNoInitializer "local parameter is missing an initializer"
@@ -380,8 +382,6 @@ error RefPortMustBeVariable "ref port '{}' cannot be of net type"
 error MissingPortIODeclaration "port '{}' has no I/O member declaration"
 error CantDeclarePortSigned "'{}' cannot be declared '{}' because its type {} is not integral"
 error PortDeclDimensionsMismatch "inconsistent dimensions declared for '{}'"
-error PortDeclInANSIModule "can't use port declaration in module with ANSI style port list"
-error UnusedPortDecl "port declaration '{}' does not match any port in the module's port list"
 error UnknownPackage "unknown package '{}'"
 error UnknownModule "unknown module '{}'"
 error UnknownInterface "unknown interface '{}'"

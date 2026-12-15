@@ -1271,10 +1271,21 @@ void Scope::elaborate() const {
                 }
                 break;
             }
-            case SyntaxKind::PortDeclaration:
+            case SyntaxKind::PortDeclaration: {
                 // If this is a non-ansi module then there's no problem.
                 if (hasNonAnsiPorts)
                     break;
+
+                // The parser reports port declarations in the body of a definition
+                // with no port list or an ANSI port list.
+                if (thisSym->kind == SymbolKind::InstanceBody) {
+                    auto defSyntax = thisSym->as<InstanceBodySymbol>().getDefinition().getSyntax();
+                    if (defSyntax && ModuleDeclarationSyntax::isKind(defSyntax->kind)) {
+                        auto ports = defSyntax->as<ModuleDeclarationSyntax>().header->ports;
+                        if (!ports || ports->kind == SyntaxKind::AnsiPortList)
+                            break;
+                    }
+                }
 
                 // Otherwise, there's a problem. Choose the error
                 // based on whether we have any ports at all or not.
@@ -1294,6 +1305,7 @@ void Scope::elaborate() const {
                     }
                 }
                 break;
+            }
             case SyntaxKind::ModuleDeclaration:
             case SyntaxKind::ProgramDeclaration:
                 // These have to wait until we've seen all instantiations.
