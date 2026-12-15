@@ -114,6 +114,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 * Improved the wording, details, and locations of many diagnostics, removed duplicate and follow-on errors, and improved parser recovery for some common mistakes. Diagnostics from command files now include the location of the option, and unknown module errors caused by a config's library restrictions point to definitions in other libraries
 * AST JSON source ranges are more accurate for nodes from expanded macros, and include the location of the original macro definition (thanks to @hankhsu1996)
 * Release packages now include `slang-hier`, `slang-reflect`, `slang-tidy`, and `slang-unifdef` in addition to the main `slang` binary
+* Some syntax errors that were only reported during elaboration are now reported by the parser, so `--parse-only` finds them too: assignment chains like `a = b = c` without parentheses
 
 ### Fixes
 * Fixed many cases of valid code being rejected, including:

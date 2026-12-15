@@ -141,6 +141,7 @@ ExpressionSyntax& Parser::parseBinaryExpression(ExpressionSyntax* left,
                                                 bitmask<ExpressionOptions> options,
                                                 int precedence) {
     Token current;
+    ExpressionSyntax* assignmentChainOperand = nullptr;
     while (true) {
         // either a binary operator, or we're done
         current = peek();
@@ -211,12 +212,24 @@ ExpressionSyntax& Parser::parseBinaryExpression(ExpressionSyntax* left,
             auto opToken = consume();
             auto attributes = parseAttributes();
             auto& rightOperand = parseSubExpression(rhsOptions, newPrecedence);
+            auto leftOperand = left;
             left = &factory.binaryExpression(opKind, *left, opToken, attributes, rightOperand);
 
             if (isAssignmentOperator(opKind) || options.has(ExpressionOptions::DisallowAttrs))
                 errorIfAttributes(attributes);
+
+            // Assignments parse left-associatively, so in a chain like 'a = b = c'
+            // the left operand is itself an assignment. The left side of an
+            // operator_assignment is a variable_lvalue, and an assignment can only
+            // appear in an expression when parenthesized [A.6.2, A.8.3]. Remember the
+            // outermost such operand and report it once after the loop.
+            if (isAssignmentOperator(opKind) && isAssignmentOperator(leftOperand->kind))
+                assignmentChainOperand = leftOperand;
         }
     }
+
+    if (assignmentChainOperand)
+        addDiag(diag::AssignmentRequiresParens, assignmentChainOperand->sourceRange());
 
     options &= ~ExpressionOptions::AssignmentStatementContext;
 

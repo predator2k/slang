@@ -26,9 +26,11 @@
 #include "slang/diagnostics/ConstEvalDiags.h"
 #include "slang/diagnostics/ExpressionsDiags.h"
 #include "slang/diagnostics/LookupDiags.h"
+#include "slang/diagnostics/ParserDiags.h"
 #include "slang/diagnostics/TypesDiags.h"
 #include "slang/numeric/MathUtils.h"
 #include "slang/syntax/AllSyntax.h"
+#include "slang/syntax/SyntaxFacts.h"
 
 namespace slang::ast {
 
@@ -310,6 +312,12 @@ Expression& AssignmentExpression::fromSyntax(Compilation& compilation,
         context.addDiag(diag::NonProceduralAssign, syntax.sourceRange()) << "assignment"sv;
 
     if (!context.flags.has(ASTFlags::AssignmentAllowed)) {
+        // The parser already reports an unparenthesized assignment used as an
+        // operand of another assignment ('a = b = c'), which is a syntax error.
+        auto parent = syntax.parent;
+        if (parent && SyntaxFacts::isAssignmentOperator(parent->kind))
+            return badExpr(compilation, nullptr);
+
         if (!context.flags.has(ASTFlags::NonProcedural) &&
             !context.flags.has(ASTFlags::AssignmentDisallowed)) {
             context.addDiag(diag::AssignmentRequiresParens, syntax.sourceRange());

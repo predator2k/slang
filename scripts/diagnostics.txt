@@ -348,6 +348,7 @@ warning edge-path-no-data-source EdgePathNoDataSource "edge-sensitive specify pa
 note NoteToMatchThis "to match this '{}'"
 note NoteLastBlockStarted "last complete block started here"
 note NoteLastBlockEnded "and ended here"
+error AssignmentRequiresParens "assignment expressions must be parenthesized"
 
 subsystem Declarations
 error LocalParamNoInitializer "local parameter is missing an initializer"
@@ -712,7 +713,6 @@ error MissingReturnValueProd "must provide a return value for non-void productio
 error AssignmentNotAllowed "assignment expressions are not allowed in this context"
 error IncDecNotAllowed "increment and decrement expressions are not allowed in this context"
 warning nonprocedural-assign NonProceduralAssign "{} expressions are not allowed outside of procedural code"
-error AssignmentRequiresParens "assignment expressions must be parenthesized"
 error PortConnArrayMismatch "cannot connect {} to each port of type {} in '{}'"
 error AutoFromStaticInit "cannot refer to automatic variable '{}' from static initializer"
 error NonblockingAssignmentToAuto "nonblocking assignment to automatic variable '{}' is not allowed"

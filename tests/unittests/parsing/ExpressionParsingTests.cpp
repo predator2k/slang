@@ -1279,3 +1279,22 @@ end
         CHECK(diagnostics[i].code == diag::MisplacedNew);
     CHECK(diagnostics[13].code == diag::InvalidSuperNew);
 }
+
+TEST_CASE("Assignment chains require parentheses") {
+    auto& text = R"(
+module m;
+    int a, b, c;
+    initial begin
+        a = b = c = 5;
+        a = (b = c);
+        a += b -= 1;
+    end
+endmodule
+)";
+
+    parseCompilationUnit(text);
+
+    REQUIRE(diagnostics.size() == 2);
+    CHECK(diagnostics[0].code == diag::AssignmentRequiresParens);
+    CHECK(diagnostics[1].code == diag::AssignmentRequiresParens);
+}
