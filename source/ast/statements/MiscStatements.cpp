@@ -16,8 +16,10 @@
 #include "slang/ast/symbols/MemberSymbols.h"
 #include "slang/diagnostics/ConstEvalDiags.h"
 #include "slang/diagnostics/DeclarationsDiags.h"
+#include "slang/diagnostics/ParserDiags.h"
 #include "slang/diagnostics/StatementsDiags.h"
 #include "slang/syntax/AllSyntax.h"
+#include "slang/syntax/SyntaxFacts.h"
 
 namespace slang::ast {
 
@@ -173,7 +175,9 @@ Statement& ExpressionStatement::fromSyntax(Compilation& compilation,
     if (expr.kind != ExpressionKind::Call ||
         (expr.as<CallExpression>().getSubroutineKind() == SubroutineKind::Task &&
          expr.type->isVoid())) {
-        context.addDiag(diag::VoidCastFuncCall, expr.sourceRange);
+        // The parser reports expressions that can't be a call at all.
+        if (SyntaxFacts::isPossibleSubroutineCall(syntax.expr->kind))
+            context.addDiag(diag::VoidCastFuncCall, expr.sourceRange);
         return badStmt(compilation, result);
     }
 

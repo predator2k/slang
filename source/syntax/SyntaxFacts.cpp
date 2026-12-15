@@ -283,6 +283,34 @@ bool SyntaxFacts::isRightAssociative(SyntaxKind kind) {
     }
 }
 
+bool SyntaxFacts::isPossibleSubroutineCall(SyntaxKind kind) {
+    switch (kind) {
+        case SyntaxKind::IdentifierName:
+        case SyntaxKind::IdentifierSelectName:
+        case SyntaxKind::SystemName:
+        case SyntaxKind::ScopedName:
+        case SyntaxKind::ClassName:
+        case SyntaxKind::LocalScope:
+        case SyntaxKind::UnitScope:
+        case SyntaxKind::RootScope:
+        case SyntaxKind::ThisHandle:
+        case SyntaxKind::SuperHandle:
+        case SyntaxKind::ArrayUniqueMethod:
+        case SyntaxKind::ArrayAndMethod:
+        case SyntaxKind::ArrayOrMethod:
+        case SyntaxKind::ArrayXorMethod:
+        case SyntaxKind::ConstructorName:
+        case SyntaxKind::InvocationExpression:
+        case SyntaxKind::ArrayOrRandomizeMethodExpression:
+        case SyntaxKind::MemberAccessExpression:
+        case SyntaxKind::ElementSelectExpression:
+        case SyntaxKind::ParenthesizedExpression:
+            return true;
+        default:
+            return false;
+    }
+}
+
 bool SyntaxFacts::isPossibleDataType(TokenKind kind) {
     switch (kind) {
         case TokenKind::BitKeyword:

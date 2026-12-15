@@ -443,9 +443,8 @@ DefinitionSymbol::ParameterDecl::ParameterDecl(
     location = decl.name.location();
 
     if (!decl.initializer) {
-        if (!isPort)
-            scope.addDiag(diag::BodyParamNoInitializer, location);
-        else if (isLocal)
+        // The parser reports body parameters without an initializer.
+        if (isPort && isLocal)
             scope.addDiag(diag::LocalParamNoInitializer, location);
     }
 }
@@ -461,9 +460,8 @@ DefinitionSymbol::ParameterDecl::ParameterDecl(
     location = decl.name.location();
 
     if (!decl.assignment) {
-        if (!isPort)
-            scope.addDiag(diag::BodyParamNoInitializer, location);
-        else if (isLocal)
+        // The parser reports body parameters without an initializer.
+        if (isPort && isLocal)
             scope.addDiag(diag::LocalParamNoInitializer, location);
     }
 }

@@ -160,9 +160,8 @@ void ParameterSymbol::fromSyntax(const Scope& scope, const ParameterDeclarationS
         param->setFromDeclarator(*decl);
 
         if (!decl->initializer) {
-            if (!isPort)
-                scope.addDiag(diag::BodyParamNoInitializer, loc);
-            else if (isLocal)
+            // The parser reports body parameters without an initializer.
+            if (isPort && isLocal)
                 scope.addDiag(diag::LocalParamNoInitializer, loc);
         }
 
@@ -338,9 +337,8 @@ void TypeParameterSymbol::fromSyntax(const Scope& scope,
 
         if (!decl->assignment) {
             param->targetType.setType(comp.getErrorType());
-            if (!isPort)
-                scope.addDiag(diag::BodyParamNoInitializer, loc);
-            else if (isLocal)
+            // The parser reports body parameters without an initializer.
+            if (isPort && isLocal)
                 scope.addDiag(diag::LocalParamNoInitializer, loc);
         }
         else {

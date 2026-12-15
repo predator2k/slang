@@ -143,7 +143,7 @@ endclocking : clk
 
 TEST_CASE("Parse buffer resize") {
     // Test the resizing codepath for the parse speculation buffer.
-    parseModuleMember("parameter foo[1+1+1+1+1+1+1+1+1+1+1+1+1+1+1];",
+    parseModuleMember("parameter foo[1+1+1+1+1+1+1+1+1+1+1+1+1+1+1] = 1;",
                       SyntaxKind::ParameterDeclarationStatement);
 }
 
@@ -2334,4 +2334,29 @@ endmodule
     CHECK(diagnostics[0].code == diag::UnusedPortDecl);
     CHECK(diagnostics[1].code == diag::UnusedPortDecl);
     CHECK(diagnostics[2].code == diag::PortDeclInANSIModule);
+}
+
+TEST_CASE("Void casts and body parameters without initializers") {
+    auto& text = R"(
+module m #(parameter p, type t);
+    parameter q;
+    parameter type u;
+    localparam r = 1;
+    function int f; return 0; endfunction
+    initial begin
+        void'(f());
+        void'(f);
+        void'(1 + 2);
+        void'({f(), f()});
+    end
+endmodule
+)";
+
+    parseCompilationUnit(text);
+
+    REQUIRE(diagnostics.size() == 4);
+    CHECK(diagnostics[0].code == diag::BodyParamNoInitializer);
+    CHECK(diagnostics[1].code == diag::BodyParamNoInitializer);
+    CHECK(diagnostics[2].code == diag::VoidCastFuncCall);
+    CHECK(diagnostics[3].code == diag::VoidCastFuncCall);
 }

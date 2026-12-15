@@ -97,6 +97,11 @@ public:
     /// @return true if the given expression kind is right associative.
     static bool isRightAssociative(SyntaxKind kind);
 
+    /// @return true if an expression of the given kind can be a function_subroutine_call,
+    /// such as a name, an invocation, or a method call. Parenthesized expressions are
+    /// included, since whether they are allowed depends on the context.
+    static bool isPossibleSubroutineCall(SyntaxKind kind);
+
     /// @return true if the given token represents a possible data type expression.
     static bool isPossibleDataType(TokenKind kind);
 

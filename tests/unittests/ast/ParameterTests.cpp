@@ -596,7 +596,7 @@ endmodule
     it++;
 
     auto& diags = compilation.getSemanticDiagnostics();
-    REQUIRE(diags.size() == 10);
+    REQUIRE(diags.size() == 9);
     CHECK(diags[0].code == diag::ParamHasNoValue);
     CHECK(diags[1].code == diag::TooManyParamAssignments);
     CHECK(diags[2].code == diag::AssignedToLocalPortParam);
@@ -606,7 +606,10 @@ endmodule
     CHECK(diags[6].code == diag::DuplicateParamAssignment);
     CHECK(diags[7].code == diag::MixingOrderedAndNamedParams);
     CHECK(diags[8].code == diag::LocalParamNoInitializer);
-    CHECK(diags[9].code == diag::BodyParamNoInitializer);
+
+    auto& parseDiags = compilation.getParseDiagnostics();
+    REQUIRE(parseDiags.size() == 1);
+    CHECK(parseDiags[0].code == diag::BodyParamNoInitializer);
 
     REQUIRE(diags[2].notes.size() == 1);
     REQUIRE(diags[5].notes.size() == 1);

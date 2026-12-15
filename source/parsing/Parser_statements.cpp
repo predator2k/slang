@@ -848,6 +848,11 @@ StatementSyntax& Parser::parseVoidCallStatement(NamedLabelSyntax* label, AttrLis
     auto apostrophe = expect(TokenKind::Apostrophe);
     auto openParen = expect(TokenKind::OpenParenthesis);
     auto& expr = parseExpression();
+
+    // Only a function_subroutine_call can be void cast [A.6.9].
+    if (!isPossibleSubroutineCall(expr.kind))
+        addDiag(diag::VoidCastFuncCall, expr.sourceRange());
+
     auto closeParen = expect(TokenKind::CloseParenthesis);
     auto semi = expect(TokenKind::Semicolon);
     return factory.voidCastedCallStatement(label, attributes, keyword, apostrophe, openParen, expr,

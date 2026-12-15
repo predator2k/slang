@@ -1175,6 +1175,17 @@ ParameterDeclarationBaseSyntax& Parser::parseParameterDecl(Token keyword, Token*
             }
         }
 
+        // Outside a parameter port list a type parameter needs a type [A.2.4].
+        if (semi) {
+            for (auto& item : decls) {
+                if (item.isNode()) {
+                    auto& decl = item.node()->as<TypeAssignmentSyntax>();
+                    if (!decl.assignment && !decl.name.isMissing())
+                        addDiag(diag::BodyParamNoInitializer, decl.name.location());
+                }
+            }
+        }
+
         return factory.typeParameterDeclaration(keyword, typeKeyword, restriction, {alloc, decls});
     }
     else {
@@ -1215,6 +1226,14 @@ ParameterDeclarationBaseSyntax& Parser::parseParameterDecl(Token keyword, Token*
                 buffer.push_back(consume());
             }
             decls = SeparatedSyntaxList<DeclaratorSyntax>(alloc, buffer);
+        }
+
+        // Outside a parameter port list a parameter needs an initializer [A.2.4].
+        if (semi) {
+            for (auto decl : decls) {
+                if (!decl->initializer && !decl->name.isMissing())
+                    addDiag(diag::BodyParamNoInitializer, decl->name.location());
+            }
         }
 
         return factory.parameterDeclaration(keyword, type, decls);
