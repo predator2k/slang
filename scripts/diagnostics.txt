@@ -362,6 +362,7 @@ error PortDeclInANSIModule "can't use port declaration in module with ANSI style
 error UnusedPortDecl "port declaration '{}' does not match any port in the module's port list"
 error VoidCastFuncCall "void casting is only allowed for function calls"
 error BodyParamNoInitializer "parameter declaration is missing an initializer"
+error DisallowedPortDefault "only 'output' variable port declarations may have an initializer expression"
 
 subsystem Declarations
 error LocalParamNoInitializer "local parameter is missing an initializer"
@@ -518,7 +519,6 @@ error StaticPortNotAllowed "'static' is not allowed on port declarations"
 error IfacePortInExpr "invalid use of interface port '{}' in port expression"
 error PortConcatInOut "port concatentation can't contain any 'inout' ports because not all of the ports are resolvable nets"
 error PortConcatRef "port concatentation can't contain any 'ref' ports because not all of the ports are variables"
-error DisallowedPortDefault "only 'output' variable port declarations may have an initializer expression"
 error AnsiIfacePortDefault "interface port cannot have an initializer expression"
 error RefPortUnconnected "'ref' port '{}' cannot be left unconnected"
 error RefPortUnnamedUnconnected "an unnamed 'ref' port has been left unconnected"

@@ -130,9 +130,12 @@ enum class FunctionOptions {
     AllowDefaultArg = 1 << 2,
 
     /// Allow override specifiers to be declared on the function prototype.
-    AllowOverrideSpecifiers = 1 << 3
+    AllowOverrideSpecifiers = 1 << 3,
+
+    /// The function header is the prototype of a DPI import.
+    DPIImport = 1 << 4
 };
-SLANG_BITMASK(FunctionOptions, AllowOverrideSpecifiers)
+SLANG_BITMASK(FunctionOptions, DPIImport)
 
 /// Various options for parsing declarators.
 enum class DeclaratorOptions {
@@ -543,6 +546,10 @@ private:
     // The kind of definition currently being parsed, which could be a module,
     // interface, program, etc.
     syntax::SyntaxKind currentDefinitionKind = syntax::SyntaxKind::Unknown;
+
+    // Set while parsing the arguments of a DPI import, the only place where an
+    // unsized packed dimension is allowed.
+    bool inDPIImportArgs = false;
 };
 
 template<bool (*IsEnd)(TokenKind)>

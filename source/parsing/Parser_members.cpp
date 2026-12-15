@@ -845,7 +845,10 @@ FunctionPrototypeSyntax& Parser::parseFunctionPrototype(SyntaxKind parentKind,
         addDiag(diag::ImplicitNotAllowed, name.getFirstToken().location());
     }
 
+    auto savedInDPIImportArgs = std::exchange(inDPIImportArgs,
+                                              options.has(FunctionOptions::DPIImport));
     auto portList = parseFunctionPortList(options);
+    inDPIImportArgs = savedInDPIImportArgs;
 
     return factory.functionPrototype(keyword, specifiers, lifetime, *returnType, name, portList);
 }
@@ -2510,8 +2513,10 @@ DPIImportSyntax& Parser::parseDPIImport(AttrList attributes) {
         equals = expect(TokenKind::Equals);
     }
 
-    auto& method = parseFunctionPrototype(
-        SyntaxKind::Unknown, FunctionOptions::AllowImplicitReturn | FunctionOptions::IsPrototype);
+    auto& method = parseFunctionPrototype(SyntaxKind::Unknown,
+                                          FunctionOptions::AllowImplicitReturn |
+                                              FunctionOptions::IsPrototype |
+                                              FunctionOptions::DPIImport);
 
     if (property.kind == TokenKind::PureKeyword && method.keyword.kind == TokenKind::TaskKeyword)
         addDiag(diag::DPIPureTask, method.keyword.range()) << property.range();

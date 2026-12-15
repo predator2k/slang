@@ -2360,3 +2360,43 @@ endmodule
     CHECK(diagnostics[2].code == diag::VoidCastFuncCall);
     CHECK(diagnostics[3].code == diag::VoidCastFuncCall);
 }
+
+TEST_CASE("Unsized and queue packed dimensions") {
+    auto& text = R"(
+module m;
+    reg [] a;
+    reg [$] b;
+    logic [*] c;
+    import "DPI-C" function void f(input bit [] d, output logic [] e);
+    import "DPI-C" function bit [] g();
+endmodule
+)";
+
+    parseCompilationUnit(text);
+
+    REQUIRE(diagnostics.size() == 4);
+    CHECK(diagnostics[0].code == diag::PackedDimsRequireFullRange);
+    CHECK(diagnostics[1].code == diag::PackedDimsRequireFullRange);
+    CHECK(diagnostics[2].code == diag::PackedDimsRequireFullRange);
+    CHECK(diagnostics[3].code == diag::PackedDimsRequireFullRange);
+}
+
+TEST_CASE("Initializers on inout and ref ANSI ports") {
+    auto& text = R"(
+module m1(inout [31:0] x, y = 1, input z = 2);
+endmodule
+module m2(ref logic a = 1, output logic b = 1);
+endmodule
+module m3(logic c = 1);
+endmodule
+module m4(input i, my_t d, e = 1);
+endmodule
+)";
+
+    parseCompilationUnit(text);
+
+    REQUIRE(diagnostics.size() == 3);
+    CHECK(diagnostics[0].code == diag::DisallowedPortDefault);
+    CHECK(diagnostics[1].code == diag::DisallowedPortDefault);
+    CHECK(diagnostics[2].code == diag::DisallowedPortDefault);
+}

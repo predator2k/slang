@@ -87,6 +87,52 @@ AnsiPortListSyntax& Parser::parseAnsiPortList(Token openParen) {
                                                     RequireItems::False, diag::ExpectedAnsiPort,
                                                     [this] { return &parseAnsiPort(); });
 
+    // An inout or ref port can't have an initializer (A.1.3, footnote 2). A port
+    // without a direction inherits it from the previous port, and the first port
+    // defaults to inout [23.2.2.3]. Only rely on that while the ports can't be
+    // interface ports, which a simple type name might turn out to be; the AST
+    // checks the rest.
+    std::optional<TokenKind> knownDirection = TokenKind::InOutKeyword;
+    for (auto& item : buffer) {
+        if (!item.isNode())
+            continue;
+
+        auto& member = item.node()->as<MemberSyntax>();
+        if (member.kind == SyntaxKind::ExplicitAnsiPort) {
+            if (auto dir = member.as<ExplicitAnsiPortSyntax>().direction)
+                knownDirection = dir.kind;
+            continue;
+        }
+
+        if (member.kind != SyntaxKind::ImplicitAnsiPort)
+            continue;
+
+        auto& port = member.as<ImplicitAnsiPortSyntax>();
+        switch (port.header->kind) {
+            case SyntaxKind::NetPortHeader:
+                if (auto dir = port.header->as<NetPortHeaderSyntax>().direction)
+                    knownDirection = dir.kind;
+                break;
+            case SyntaxKind::VariablePortHeader: {
+                auto& header = port.header->as<VariablePortHeaderSyntax>();
+                if (!getSimpleTypeName(*header.dataType).empty())
+                    knownDirection.reset();
+                else if (header.direction)
+                    knownDirection = header.direction.kind;
+                break;
+            }
+            default:
+                knownDirection.reset();
+                break;
+        }
+
+        if (port.declarator->initializer && knownDirection &&
+            (*knownDirection == TokenKind::InOutKeyword ||
+             *knownDirection == TokenKind::RefKeyword)) {
+            addDiag(diag::DisallowedPortDefault, port.declarator->initializer->sourceRange());
+        }
+    }
+
     auto& result = factory.ansiPortList(openParen, {alloc, buffer}, closeParen);
     return result;
 }
@@ -461,14 +507,24 @@ static bool isLiteralEnumRange(const VariableDimensionSyntax& syntax) {
 }
 
 void Parser::checkPackedDimensions(SyntaxList<VariableDimensionSyntax> dims) {
-    // A packed_dimension is a constant range or an unsized dimension [A.2.5],
-    // so a single expression like [3] is a syntax error here.
+    // A packed_dimension is a constant range or an unsized dimension, and the
+    // unsized dimension is only allowed in the arguments of a DPI import [A.2.5],
+    // so [3], [$], and [*] are syntax errors here, as is [] elsewhere.
     for (auto dim : dims) {
-        if (dim->specifier && dim->specifier->kind == SyntaxKind::RangeDimensionSpecifier) {
-            auto& selector = *dim->specifier->as<RangeDimensionSpecifierSyntax>().selector;
-            if (selector.kind == SyntaxKind::BitSelect)
-                addDiag(diag::PackedDimsRequireFullRange, selector.sourceRange());
+        if (!dim->specifier) {
+            if (!inDPIImportArgs)
+                addDiag(diag::PackedDimsRequireFullRange, dim->sourceRange());
+            continue;
         }
+
+        if (dim->specifier->kind != SyntaxKind::RangeDimensionSpecifier) {
+            addDiag(diag::PackedDimsRequireFullRange, dim->sourceRange());
+            continue;
+        }
+
+        auto& selector = *dim->specifier->as<RangeDimensionSpecifierSyntax>().selector;
+        if (selector.kind == SyntaxKind::BitSelect)
+            addDiag(diag::PackedDimsRequireFullRange, selector.sourceRange());
     }
 }
 

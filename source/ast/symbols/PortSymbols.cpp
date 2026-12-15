@@ -168,6 +168,24 @@ private:
 
         auto& decl = *syntax.declarator;
         switch (syntax.header->kind) {
+            case SyntaxKind::NetPortHeader:
+                if (syntax.header->as<NetPortHeaderSyntax>().direction)
+                    lastDirectionKnown = true;
+                break;
+            case SyntaxKind::VariablePortHeader: {
+                auto& header = syntax.header->as<VariablePortHeaderSyntax>();
+                if (!SyntaxFacts::getSimpleTypeName(*header.dataType).empty())
+                    lastDirectionKnown = false;
+                else if (header.direction)
+                    lastDirectionKnown = true;
+                break;
+            }
+            default:
+                lastDirectionKnown = false;
+                break;
+        }
+
+        switch (syntax.header->kind) {
             case SyntaxKind::VariablePortHeader: {
                 // A VariablePortHeader is parsed as a catch-all when we aren't sure what kind of
                 // port this is. There are three components to a port that matter: kind, type,
@@ -293,6 +311,8 @@ private:
         port->direction = getDirection(syntax.direction);
         port->setSyntax(syntax);
         port->setAttributes(scope, syntax.attributes);
+        if (syntax.direction)
+            lastDirectionKnown = true;
 
         if (!syntax.expr)
             port->isNullPort = true;
@@ -394,15 +414,21 @@ private:
         }
 
         if (decl.initializer) {
+            // The parser reports initializers on inout and ref ports whose
+            // direction is known from the syntax.
+            const bool parserReported = lastDirectionKnown &&
+                                        (port->direction == ArgumentDirection::InOut ||
+                                         port->direction == ArgumentDirection::Ref);
             if (netType && netType->netKind == NetType::Interconnect) {
-                scope.addDiag(diag::InterconnectInitializer, decl.initializer->sourceRange());
+                if (!parserReported)
+                    scope.addDiag(diag::InterconnectInitializer, decl.initializer->sourceRange());
             }
             else {
                 port->setInitializerSyntax(*decl.initializer->expr,
                                            decl.initializer->equals.location());
 
                 if (port->direction != ArgumentDirection::In &&
-                    (port->direction != ArgumentDirection::Out || netType)) {
+                    (port->direction != ArgumentDirection::Out || netType) && !parserReported) {
                     scope.addDiag(diag::DisallowedPortDefault, decl.initializer->sourceRange());
                 }
             }
@@ -450,6 +476,11 @@ private:
     PortNameTracker portNames;
 
     ArgumentDirection lastDirection = ArgumentDirection::InOut;
+
+    // Whether lastDirection is known from the syntax alone, in which case the
+    // parser reports initializers on inout and ref ports. This follows the same
+    // rules as Parser::parseAnsiPortList.
+    bool lastDirectionKnown = true;
     const DataTypeSyntax* lastType = nullptr;
     const NetType* lastNetType = nullptr;
     const DefinitionSymbol* lastInterface = nullptr;

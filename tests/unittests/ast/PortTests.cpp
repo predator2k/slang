@@ -1901,7 +1901,7 @@ endmodule
 
     auto& diags = compilation.getAllDiagnostics();
     REQUIRE(diags.size() == 4);
-    CHECK(diags[0].code == diag::InterconnectInitializer);
+    CHECK(diags[0].code == diag::DisallowedPortDefault);
     CHECK(diags[1].code == diag::InterconnectTypeSyntax);
     CHECK(diags[2].code == diag::InterconnectMultiPort);
     CHECK(diags[3].code == diag::InterconnectReference);

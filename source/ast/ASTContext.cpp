@@ -392,6 +392,16 @@ std::optional<int32_t> ASTContext::evalInteger(const Expression& expr,
 EvaluatedDimension ASTContext::evalDimension(const VariableDimensionSyntax& syntax,
                                              bool requireRange, bool isPacked) const {
     EvaluatedDimension result;
+
+    // The parser reports packed dimensions in a data type that are not a range,
+    // other than the unsized dimensions of DPI import arguments.
+    if (isPacked && (syntax.specifier ? syntax.specifier->kind !=
+                                            SyntaxKind::RangeDimensionSpecifier
+                                      : !flags.has(ASTFlags::DPIArg))) {
+        result.kind = DimensionKind::Unknown;
+        return result;
+    }
+
     if (!syntax.specifier) {
         result.kind = flags.has(ASTFlags::DPIArg) ? DimensionKind::DPIOpenArray
                                                   : DimensionKind::Dynamic;
