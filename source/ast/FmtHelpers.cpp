@@ -341,8 +341,9 @@ bool FmtHelpers::checkScanfArgs(const ASTContext& context, const Args& args) {
     }
 
     if (argIt != args.end()) {
-        // Excess arguments are ignored [21.3.4.3].
-        context.addDiag(diag::FormatTooManyArgs, (*argIt)->sourceRange);
+        // Excess arguments are ignored [21.3.4.3], so unlike the
+        // print-style functions this is never an error.
+        context.addDiag(diag::ScanfTooManyArgs, (*argIt)->sourceRange);
     }
 
     return true;

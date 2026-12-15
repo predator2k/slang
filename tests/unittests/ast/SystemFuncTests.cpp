@@ -3736,7 +3736,7 @@ endmodule
     auto& diags = compilation.getAllDiagnostics();
     REQUIRE(diags.size() == 10);
     CHECK(diags[0].code == diag::FormatNoArgument);
-    CHECK(diags[1].code == diag::FormatTooManyArgs);
+    CHECK(diags[1].code == diag::ScanfTooManyArgs);
     CHECK(diags[2].code == diag::UnknownFormatSpecifier);
     CHECK(diags[3].code == diag::UnknownFormatSpecifier);
     CHECK(diags[4].code == diag::FormatMismatchedType);
