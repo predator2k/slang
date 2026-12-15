@@ -705,8 +705,8 @@ module m;
     pullup (highz1) b(foo);
     pullup (strong0) c(foo);
     pullup (strong1) d(foo);
-    cmos (supply0, highz1) e(foo);
-    tran #1 f(foo);
+    cmos (supply0, highz1) e(foo, 1, 1, 1);
+    tran #1 f(foo, bar);
     and #(1,2,3) g(foo, 1, 1);
 endmodule
 )";
@@ -2282,4 +2282,32 @@ endmodule
     CHECK(diagnostics[5].code == diag::EnumRangeLiteral);
     CHECK(diagnostics[6].code == diag::EnumRangeMultiDimensional);
     CHECK(diagnostics[7].code == diag::PackedDimsRequireFullRange);
+}
+
+TEST_CASE("Gate terminal and port connection syntax errors") {
+    auto& text = R"(
+module m;
+    buf b1();
+    not (strong0, highz1) #1 b2(x);
+    not (, y);
+    and a1(.o(x), .i(y));
+    bufif0 b3(x, y);
+    pullup p1(x);
+    and a2(x, y, z);
+    n n1(.a(x), y);
+    n n2(x, .a(y));
+    n n3(.a(x), .b(y));
+endmodule
+)";
+
+    parseCompilationUnit(text);
+
+    REQUIRE(diagnostics.size() == 7);
+    CHECK(diagnostics[0].code == diag::InvalidNGateCount);
+    CHECK(diagnostics[1].code == diag::InvalidNGateCount);
+    CHECK(diagnostics[2].code == diag::InvalidPrimitivePortConn);
+    CHECK(diagnostics[3].code == diag::InvalidPrimitivePortConn);
+    CHECK(diagnostics[4].code == diag::PrimitivePortCountWrong);
+    CHECK(diagnostics[5].code == diag::MixingOrderedAndNamedPorts);
+    CHECK(diagnostics[6].code == diag::MixingOrderedAndNamedPorts);
 }

@@ -2033,7 +2033,7 @@ PortConnection::ConnMap::ConnMap(
             usingOrdered = isOrdered;
         }
         else if (isOrdered != usingOrdered) {
-            scope.addDiag(diag::MixingOrderedAndNamedPorts, conn->getFirstToken().location());
+            // The parser reports mixed ordered and named connections.
             break;
         }
 

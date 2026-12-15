@@ -2027,7 +2027,9 @@ std::span<const Expression* const> PrimitiveInstanceSymbol::getPortConnections()
             }
             else if (port->kind != SyntaxKind::EmptyPortConnection ||
                      primitiveType.primitiveKind != PrimitiveSymbol::UserDefined) {
-                context.addDiag(diag::InvalidPrimitivePortConn, port->sourceRange());
+                // The parser reports this for the built-in gates.
+                if (primitiveType.primitiveKind == PrimitiveSymbol::UserDefined)
+                    context.addDiag(diag::InvalidPrimitivePortConn, port->sourceRange());
                 ports.emplace();
                 return *ports;
             }
@@ -2043,8 +2045,7 @@ std::span<const Expression* const> PrimitiveInstanceSymbol::getPortConnections()
             primitiveType.primitiveKind == PrimitiveSymbol::NOutput) {
             // Some of the built-in gates allow n-inputs or n-outputs; handle those specially.
             if (conns.size() < 2) {
-                auto& diag = context.addDiag(diag::InvalidNGateCount, his.openParen.location());
-                diag << primitiveType.name;
+                // The parser reports this, since these are all built-in gates.
                 ports.emplace();
                 return *ports;
             }
@@ -2062,10 +2063,13 @@ std::span<const Expression* const> PrimitiveInstanceSymbol::getPortConnections()
         }
         else {
             if (conns.size() != primitiveType.ports.size()) {
-                auto& diag = context.addDiag(diag::PrimitivePortCountWrong,
-                                             his.openParen.location());
-                diag << primitiveType.name;
-                diag << conns.size() << primitiveType.ports.size();
+                // The parser reports this for the built-in gates.
+                if (primitiveType.primitiveKind == PrimitiveSymbol::UserDefined) {
+                    auto& diag = context.addDiag(diag::PrimitivePortCountWrong,
+                                                 his.openParen.location());
+                    diag << primitiveType.name;
+                    diag << conns.size() << primitiveType.ports.size();
+                }
                 ports.emplace();
                 return *ports;
             }

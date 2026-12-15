@@ -1582,8 +1582,9 @@ module m;
 endmodule
 
 module n;
+    wire o, i;
     m m1[999999999] ();
-    and a1[999999999] ();
+    and a1[999999999] (o, i);
 endmodule
 )");
 

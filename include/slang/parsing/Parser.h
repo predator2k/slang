@@ -272,6 +272,7 @@ private:
     syntax::VariableDimensionSyntax* parseDimension();
     syntax::SyntaxList<syntax::VariableDimensionSyntax> parseDimensionList();
     void checkPackedDimensions(syntax::SyntaxList<syntax::VariableDimensionSyntax> dims);
+    void checkGateTerminals(Token gateType, const syntax::HierarchicalInstanceSyntax& instance);
     syntax::StructUnionTypeSyntax& parseStructUnion(syntax::SyntaxKind syntaxKind);
     syntax::EnumTypeSyntax& parseEnum();
     syntax::DataTypeSyntax& parseDataType(bitmask<TypeOptions> options = {});

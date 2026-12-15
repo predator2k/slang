@@ -2963,7 +2963,66 @@ PrimitiveInstantiationSyntax& Parser::parsePrimitiveInstantiation(AttrList attri
                                                diag::ExpectedHierarchicalInstantiation,
                                                [this] { return &parseHierarchicalInstance(); });
 
+    if (type.kind != TokenKind::Identifier) {
+        for (auto& item : items) {
+            if (item.isNode())
+                checkGateTerminals(type, item.node()->as<HierarchicalInstanceSyntax>());
+        }
+    }
+
     return factory.primitiveInstantiation(attributes, type, strength, delay, {alloc, items}, semi);
+}
+
+void Parser::checkGateTerminals(Token gateType, const HierarchicalInstanceSyntax& instance) {
+    if (instance.openParen.isMissing())
+        return;
+
+    // Gate and switch terminals are expressions, so they can't be empty or named [A.3.1].
+    for (auto conn : instance.connections) {
+        if (conn->kind != SyntaxKind::OrderedPortConnection) {
+            addDiag(diag::InvalidPrimitivePortConn, conn->sourceRange());
+            return;
+        }
+    }
+
+    // The grammar also fixes the number of terminals of each gate type [A.3.1].
+    const size_t count = instance.connections.size();
+    size_t expected;
+    switch (gateType.kind) {
+        case TokenKind::AndKeyword:
+        case TokenKind::NandKeyword:
+        case TokenKind::OrKeyword:
+        case TokenKind::NorKeyword:
+        case TokenKind::XorKeyword:
+        case TokenKind::XnorKeyword:
+        case TokenKind::BufKeyword:
+        case TokenKind::NotKeyword:
+            if (count < 2) {
+                addDiag(diag::InvalidNGateCount, instance.openParen.location())
+                    << gateType.valueText();
+            }
+            return;
+        case TokenKind::CmosKeyword:
+        case TokenKind::RcmosKeyword:
+            expected = 4;
+            break;
+        case TokenKind::TranKeyword:
+        case TokenKind::RtranKeyword:
+            expected = 2;
+            break;
+        case TokenKind::PullUpKeyword:
+        case TokenKind::PullDownKeyword:
+            expected = 1;
+            break;
+        default:
+            expected = 3;
+            break;
+    }
+
+    if (count != expected) {
+        addDiag(diag::PrimitivePortCountWrong, instance.openParen.location())
+            << gateType.valueText() << count << expected;
+    }
 }
 
 CheckerInstantiationSyntax& Parser::parseCheckerInstantiation(AttrList attributes) {
@@ -2997,6 +3056,20 @@ HierarchicalInstanceSyntax& Parser::parseHierarchicalInstance() {
         TokenKind::OpenParenthesis, TokenKind::CloseParenthesis, TokenKind::Comma, openParen, items,
         closeParen, RequireItems::False, diag::ExpectedPortConnection,
         [this] { return &parsePortConnection(); }, AllowEmpty::True);
+
+    // Port connections are either all ordered or all named [A.4.1.1].
+    std::optional<bool> usingOrdered;
+    for (auto conn : items) {
+        bool isOrdered = conn->kind == SyntaxKind::OrderedPortConnection ||
+                         conn->kind == SyntaxKind::EmptyPortConnection;
+        if (!usingOrdered) {
+            usingOrdered = isOrdered;
+        }
+        else if (isOrdered != *usingOrdered) {
+            addDiag(diag::MixingOrderedAndNamedPorts, conn->getFirstToken().location());
+            break;
+        }
+    }
 
     return factory.hierarchicalInstance(decl, openParen, items, closeParen);
 }
