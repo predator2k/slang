@@ -1417,3 +1417,30 @@ endmodule
     CHECK(diags[3].code == diag::DynamicFromChecker);
     CHECK(diags[4].code == diag::DynamicFromChecker);
 }
+
+TEST_CASE("Checker parameters as a nonstandard extension") {
+    // Parameter declarations are not checker items [A.1.8]. The diagnostic is an error
+    // by default but can be downgraded, in which case the parameters work as usual.
+    auto tree = SyntaxTree::fromText(R"(
+checker ck(logic [3:0] x, event e);
+    localparam int W = 4;
+    localparam type T = logic [W-1:0];
+    T v = '0;
+    a1: assert property (@e x == v);
+endchecker
+
+module m;
+    logic clk;
+    logic [3:0] d;
+    ck u(d, posedge clk);
+endmodule
+)");
+
+    Compilation compilation;
+    compilation.addSyntaxTree(tree);
+
+    auto& diags = compilation.getAllDiagnostics();
+    REQUIRE(diags.size() == 2);
+    CHECK(diags[0].code == diag::CheckerParameter);
+    CHECK(diags[1].code == diag::CheckerParameter);
+}

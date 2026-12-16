@@ -2183,6 +2183,18 @@ module m;
 endmodule
 ```
 
+-Wnonstandard-checker-param
+Parameter declarations are not among the items allowed in a checker body or in generate
+blocks within a checker (LRM A.1.8), but some tools allow them. This is an error by default
+but can be downgraded for compatibility, in which case the parameters work as they do in
+modules.
+```
+checker c(logic a, event e);
+    localparam int W = 2;
+    assert property (@e a);
+endchecker
+```
+
 -Wnonstandard-constraint-block
 The LRM only permits a braced constraint block (`constraint_set`) as the body of a
 `foreach`, `if`, or `else` constraint expression. Using one directly as a top-level

@@ -4336,7 +4336,11 @@ void Parser::checkMemberAllowed(const SyntaxNode& member, SyntaxKind parentKind)
                 error(diag::NotAllowedInClocking);
             return;
         case SyntaxKind::CheckerDeclaration:
-            if (!isAllowedInChecker(member.kind))
+            // Parameter declarations are not checker items [A.1.8], but some tools
+            // allow them, so this one can be downgraded.
+            if (member.kind == SyntaxKind::ParameterDeclarationStatement)
+                error(diag::CheckerParameter);
+            else if (!isAllowedInChecker(member.kind))
                 error(diag::NotAllowedInChecker);
             return;
 

@@ -320,6 +320,7 @@ warning dpi-pure-task DPIPureTask "DPI tasks cannot be marked 'pure'"
 warning nonstandard-generate NonStandardGenBlock "standalone generate block without loop or condition is not allowed in SystemVerilog"
 warning empty-pattern EmptyAssignmentPattern "empty assignment patterns are disallowed by SystemVerilog"
 warning nonstandard-bare-assoc-pattern BareAssociativePattern "associative array literal is missing the required apostrophe prefix"
+warning nonstandard-checker-param CheckerParameter "parameter declarations are not allowed in checkers"
 warning qualifier-not-first QualifierNotFirst "'{}' must come first in a list of qualifiers"
 warning type-ref-var TypeRefDeclVar "a type reference cannot be used in a variable declaration without a preceding 'var' keyword"
 warning nonstandard-foreach NonstandardForeach "non-standard foreach loop variable list"
@@ -1512,7 +1513,7 @@ compat Default error = { duplicate-definition bad-procedural-force unknown-sys-n
                          nonrand-struct-member nonstandard-config-select nonstandard-null-edge
                          nonstandard-stream-size-cast ifnone-edge-sensitive
                          edge-path-no-data-source timescale-repeat-adds udp-row-conflict
-                         udp-init-val-form virtual-iface-hier-ref }
+                         udp-init-val-form virtual-iface-hier-ref nonstandard-checker-param }
 
 compat Vcs error = { duplicate-definition bad-procedural-force unknown-sys-name nonstandard-hierarchical-cross
                      nonstandard-string-concat nonstandard-inside mixed-var-assigns multiple-cont-assigns

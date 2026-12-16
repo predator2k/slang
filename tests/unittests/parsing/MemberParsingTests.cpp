@@ -2523,9 +2523,9 @@ endmodule
     parseCompilationUnit(text);
 
     REQUIRE(diagnostics.size() == 5);
-    CHECK(diagnostics[0].code == diag::NotAllowedInChecker);
+    CHECK(diagnostics[0].code == diag::CheckerParameter);
     CHECK(diagnostics[1].code == diag::AutomaticNotAllowed);
-    CHECK(diagnostics[2].code == diag::NotAllowedInChecker);
+    CHECK(diagnostics[2].code == diag::CheckerParameter);
     CHECK(diagnostics[3].code == diag::AutomaticNotAllowed);
     CHECK(diagnostics[4].code == diag::DuplicateWildcardPortConnection);
 }
