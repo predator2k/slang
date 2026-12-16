@@ -1488,8 +1488,8 @@ group tautological-compare = { tautological-self-compare tautological-range-comp
 compat Default error = { duplicate-definition bad-procedural-force unknown-sys-name
                          nonstandard-hierarchical-cross nonstandard-string-concat nonstandard-inside
                          mixed-var-assigns multiple-cont-assigns multiple-always-assigns
-                         misplaced-trailing-separator initializer-required string-int-concat index-oob
-                         range-oob range-width-oob implicit-port-type-mismatch split-distweight-op
+                         misplaced-trailing-separator initializer-required string-int-concat
+                         implicit-port-type-mismatch split-distweight-op
                          dpi-pure-task specify-condition-expr foreach-call-expr
                          dynamic-non-procedural qualifiers-on-out-of-block member-impl-not-found
                          package-import-in-class nonstandard-bare-assoc-pattern literal-leading-underscore
