@@ -2813,3 +2813,39 @@ endmodule
     compilation.addSyntaxTree(tree);
     NO_COMPILATION_ERRORS;
 }
+
+TEST_CASE("Functions in concurrent assertions can't have side effects") {
+    auto tree = SyntaxTree::fromText(R"(
+module m(input logic clk, a, b);
+    int count;
+    function automatic bit f1(bit x);
+        count++;
+        return x;
+    endfunction
+    function automatic bit f2(bit x);
+        return f1(x);
+    endfunction
+    function automatic bit f3(bit x);
+        bit [1:0] local_v;
+        local_v[0] = x;
+        f3 = local_v[0];
+    endfunction
+    task automatic t(int x);
+        count = x;
+    endtask
+
+    assert property (@(posedge clk) a |-> f1(b));
+    assert property (@(posedge clk) a |-> f2(b));
+    assert property (@(posedge clk) a |-> f3(b));
+    assert property (@(posedge clk) (a, t(1)) |-> b);
+endmodule
+)");
+
+    Compilation compilation;
+    compilation.addSyntaxTree(tree);
+
+    auto& diags = compilation.getAllDiagnostics();
+    REQUIRE(diags.size() == 2);
+    CHECK(diags[0].code == diag::AssertionFuncSideEffect);
+    CHECK(diags[1].code == diag::AssertionFuncSideEffect);
+}

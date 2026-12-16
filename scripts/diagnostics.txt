@@ -778,6 +778,7 @@ error NonProceduralFuncArg "cannot call a function with output, inout, or ref ar
 error EventExpressionFuncArg "cannot call a function with output, inout, or ref arguments from an event or wait control"
 error EventExpressionVirtualCall "virtual method '{}' cannot be called from an event or wait control"
 error AssertionFuncArg "cannot call a function with output, inout, or ref arguments from a concurrent assertion expression"
+error AssertionFuncSideEffect "cannot call function '{}' from a concurrent assertion expression because it modifies '{}', which is a side effect"
 error CHandleInAssertion "cannot reference variable of type 'chandle' in concurrent assertion expressions"
 error ClassMemberInAssertion "cannot reference non-static class members in concurrent assertion expressions"
 error ClockVarSkewInAssertion "cannot use the sampled value of clocking block input '{}' because it is not sampled with #1step skew"
