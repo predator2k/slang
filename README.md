@@ -13,7 +13,7 @@ Upstream [sv-tests](https://github.com/chipsalliance/sv-tests) (`ba02493`) run w
 
 The sv-tests dashboard pins an older slang (`c772bfe`), which also fails `regress-sv_br1003a_iv` through `regress-sv_br1003d_iv`. slang `master` passes those four.
 
-This branch (`sv-tests-conformance`) together with [predator2k/sv-tests](https://github.com/predator2k/sv-tests/tree/slang-conformance) (branch `slang-conformance`, which pins this branch as its slang submodule) passes every test that the two runners run: `Slang` 5107/5107 and `Slang_parse` 4748/4748. Neither upstream slang nor upstream sv-tests contains these changes.
+This branch (`sv-tests-conformance`) together with [predator2k/sv-tests](https://github.com/predator2k/sv-tests/tree/slang-conformance) (branch `slang-conformance`, which pins this branch as its slang submodule) passes every test that the two runners run: `Slang` 5927/5927 and `Slang_parse` 5285/5285. These counts include 820 tests that the fork adds for assertions, checkers, `let`, and `bind` (see [Tests added from an IEEE 1800-2023 audit](#tests-added-from-an-ieee-1800-2023-audit)). Neither upstream slang nor upstream sv-tests contains these changes.
 
 ### `Slang` runner failures
 
@@ -53,11 +53,12 @@ The `Slang` runner skips 6 tests. Both groups come from upstream sv-tests metada
 | `property_disable_iff_fail_test`, `property_local_var_fail_test`, `sequence_local_var_fail_test`, `tagged_union_member_access_inv` | These are typed `simulation` only. Their failure happens at run time, as a failing assertion or a read of the wrong tagged union member, and slang is a compiler front end without a simulator. |
 | `veer-el2` (`veer-el2_synth`), `veer-eh1` (`veer-eh1-synth`) | Their `compatible-runners` list leaves out `slang`. The `Slang` runner elaborates the same cores through `veer-el2_sim` and `veer-eh1-sim`. |
 
-The `Slang_parse` runner skips 365 tests. Only the first group comes from the sv-tests fork; the others come from upstream metadata:
+The `Slang_parse` runner skips 648 tests. The first two groups come from the sv-tests fork; the others come from upstream metadata:
 
 | Tests | Reason |
 | --- | --- |
 | 295 ivtest tests expected to fail | Their errors are semantic, so `--parse-only` can only find them by doing name resolution and elaboration, which is what that mode exists to skip. The fork checks them by elaboration only, and the `Slang` runner rejects all 295. |
+| 283 of the tests that the fork adds, which are expected to fail and typed `elaboration` | Their errors are semantic rather than violations of the Annex A grammar, so the fork types them `elaboration`, and the `Slang` runner rejects all 283. |
 | 54 tests expected to fail and typed `simulation elaboration`, such as `abstract_class_inst`, `local_from_outside`, and `enum_type_checking_inv` | Their errors are semantic. Upstream sv-tests already leaves `parsing` out of their type. |
 | 5 tests expected to fail and typed `elaboration`, such as `class_member_test_5` and `if_else_production_statements_0_fail` | Their errors are semantic. Upstream sv-tests already leaves `parsing` out of their type. |
 | `property_disable_iff_fail_test`, `property_local_var_fail_test`, `sequence_local_var_fail_test`, `tagged_union_member_access_inv` | These are typed `simulation` only, as above. |
@@ -75,6 +76,33 @@ The sv-tests fork changes these tests and the runner, for these reasons:
 | Remove every option that relaxed slang's checks | All | The runner passed `-Wno-error` for `index-oob`, `range-oob`, `range-width-oob`, `range-select-reversed`, and `virtual-visibility-mismatch`, plus `-Wno-duplicate-definition`, `--ignore-unknown-modules`, `--allow-self-determined-stream-concat`, `--allow-use-before-declare`, `--allow-dup-initial-drivers`, and `--parse-only` for `bp_lce`, `bp_uce`, and `bp_multicore`. Out-of-bounds selects are legal (7.4.6, 11.5.1), and slang now reports them as warnings by default. No test uses a reversed part-select, which 11.5.1 forbids. The two patches above fix the other code the LRM forbids, and ariane, ibex, and black-parrot elaborate without their options. |
 | Check expected ivtest failures by parsing only when their error is a syntax error | 295 ivtest tests | ivtest's `CE` and `RE` markers don't say whether an error is in the syntax. The errors in these tests are semantic, so only elaboration can find them. |
 | Fix the cva6, RgGen, and veer-el2 generators | `cva6_*` (4 tests), `RgGen`, `veer-el2` | The generators are out of date with their pinned sources, and every tool fails these tests. |
+
+### Tests added from an IEEE 1800-2023 audit
+
+The fork adds 820 tests (491 positive, 329 negative) for clauses 16 and 17 and for 11.12, 14.12, 14.14, 20.9, the assertion control tasks, the sampled value functions, and 23.11. Every normative sentence and Annex A production of these sections is mapped to a test or to the reason it has none, in [`tests/chapter-16/COVERAGE.md`](https://github.com/predator2k/sv-tests/blob/slang-conformance/tests/chapter-16/COVERAGE.md) and [`tests/chapter-17/COVERAGE.md`](https://github.com/predator2k/sv-tests/blob/slang-conformance/tests/chapter-17/COVERAGE.md). The other clauses have not been audited this way.
+
+* Expected results come from the LRM text.
+* Each negative test marks its illegal lines with `// illegal:`, and slang reports every error on a marked line, except in 4 tests where it reports the intended error on the declaration that the marked instance expands.
+* A negative test keeps the default type, so `Slang_parse` checks it too, only if it violates the Annex A grammar or one of its footnotes and the violation can be found without name resolution.
+
+The tests found these differences between slang and the LRM, which this branch fixes:
+
+| slang change | Rule | Previous behavior available with |
+| --- | --- | --- |
+| Typed formals of sequences, properties, `let`, and checkers must use the types allowed in assertions, so `chandle` formals are errors | 16.8.1, 16.12.18, 11.12, 17.2 | |
+| A sequence that structurally admits no match, such as a concatenation of operands with conflicting lengths, is an error | 16.12.22, F.5 | |
+| Deferred assertion actions can't pass automatic variables or dynamic array elements to `ref` arguments | 16.4 | |
+| Functions called in concurrent assertions or checker variable assignments can't write variables declared outside of them | 16.6, 17.8 | |
+| A sequence instance within an actual argument is an edge of the sequence dependency graph, so `s(a, s(b, c))` and `s1(s2)`, where `s2` instantiates `s1`, are cyclic | 16.8 | `--allow-recursive-sequence-args`, also enabled by `--compat vcs` |
+| A nonblocking assignment's event control counts as an event control when a clock is inferred for a procedure | 16.14.6 | |
+| Checker `final` procedures can't reference members or elements of dynamic variables of the enclosing scope | 17.2 | |
+| Parameter declarations in checkers are errors | A.1.8 | `-Wno-error=nonstandard-checker-param` |
+| The parser reports syntax errors that were only found during elaboration: actions on `cover` and `restrict`, simple immediate assertions as module items, ordered arguments after named ones, `property` sequence formals and `sequence` or `property` `let` formals, `$` other than as an upper range bound, property operators in `cover sequence`, go-to and non-consecutive repetition of parenthesized sequences, `throughout` operands that are not expressions, `automatic` outside procedural code, and repeated `.*` | A.2.10, A.2.12, A.1.4, A.2.1.3, A.4.1.1, A.8.2 | |
+| `always assert property (...)` and other `always` procedures whose body is one concurrent assertion are no longer reported as deadlocks | 16.14.5 | |
+| Checker outputs with an empty connection are unconnected, and omitted ones get the `unconnected-output-port` warning instead of an error | 17.3, 23.3.2.2 | |
+| Binding a checker whose actual uses a wildcard import of the bind target no longer crashes | 23.11 | |
+
+The two switches restore behavior that upstream slang chose on purpose: upstream commit `ac79e1bf2` allowed sequence instances in their own actual arguments, and upstream allowed parameters in checkers since checkers were added. VCS also accepts the nested sequence instances.
 
 Upstream sv-tests run with upstream slang still has all 12 `Slang` failures and all 324 `Slang_parse` failures listed above. No pull requests were opened. Reaching 100% upstream would need the slang maintainers to merge this branch, the sv-tests maintainers to merge the fork's changes, and sv-tests to update its slang submodule.
 
