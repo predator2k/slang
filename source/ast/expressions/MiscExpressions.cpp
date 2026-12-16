@@ -1075,17 +1075,25 @@ Expression& AssertionInstanceExpression::fromLookup(const Symbol& symbol,
 
     // An instance of one named sequence that instantiates another within an actual
     // argument is also an edge between them, and any cycle of edges is an error [16.8].
-    // Find such cycles by walking through the instances whose arguments are being
-    // expanded, unless they are allowed by a compatibility option.
+    // The walk above follows the edges from declarations; repeat it and also check
+    // each instance whose actual argument contains the current point, unless such
+    // cycles are allowed by a compatibility option.
     if (symbol.kind == SymbolKind::Sequence &&
         !comp.hasFlag(CompilationFlags::AllowRecursiveSequenceArgs)) {
-        for (currInst = context.assertionInstance; currInst;
-             currInst = currInst->prevContext->assertionInstance) {
-            if (currInst->symbol == &symbol) {
-                context.addDiag(diag::RecursiveSequenceArg, range) << symbol.name;
-                return badExpr(comp, nullptr);
+        currInst = context.assertionInstance;
+        while (currInst) {
+            if (currInst->argExpansionLoc) {
+                SLANG_ASSERT(currInst->argInstance);
+                if (currInst->argInstance->symbol == &symbol) {
+                    context.addDiag(diag::RecursiveSequenceArg, range) << symbol.name;
+                    return badExpr(comp, nullptr);
+                }
+                currInst = currInst->argDetails;
             }
-            SLANG_ASSERT(currInst->prevContext);
+            else {
+                SLANG_ASSERT(currInst->prevContext);
+                currInst = currInst->prevContext->assertionInstance;
+            }
         }
     }
 
@@ -1538,6 +1546,7 @@ Expression& AssertionInstanceExpression::bindPort(const Symbol& symbol, SourceRa
     details.argExpansionLoc = range.start();
     details.prevContext = &instanceCtx;
     details.argDetails = argCtx.assertionInstance;
+    details.argInstance = inst;
     argCtx.assertionInstance = &details;
 
     switch (typeKind) {

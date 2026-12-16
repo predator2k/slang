@@ -2837,6 +2837,16 @@ module m(input logic clk, a, b, c);
     c1: cover property (@(posedge clk) s(a, s(b, c).triggered));
     c2: cover property (@(posedge clk) s(a, s(b, c)));
     c3: cover property (@(posedge clk) s1(s2));
+
+    // These have no cycle: w and p only forward their formal to s, so the
+    // only edges are from w to s and from p to s.
+    sequence w(y); s(y, y); endsequence
+    property p(y); s(y, y); endproperty
+    c4: cover property (@(posedge clk) w(s(a, b)));
+    c5: cover property (@(posedge clk) p(s(a, b)));
+
+    // This one does: the instance of s adds an edge from s to w.
+    c6: cover property (@(posedge clk) s(w(a), b));
 endmodule
 )");
 
@@ -2844,10 +2854,9 @@ endmodule
     compilation.addSyntaxTree(tree);
 
     auto& diags = compilation.getAllDiagnostics();
-    REQUIRE(diags.size() == 3);
-    CHECK(diags[0].code == diag::RecursiveSequenceArg);
-    CHECK(diags[1].code == diag::RecursiveSequenceArg);
-    CHECK(diags[2].code == diag::RecursiveSequenceArg);
+    REQUIRE(diags.size() == 4);
+    for (auto& diag : diags)
+        CHECK(diag.code == diag::RecursiveSequenceArg);
 
     // Tools that treat these as legal can be matched with a compatibility option.
     CompilationOptions options;

@@ -295,6 +295,10 @@ struct SLANG_EXPORT AssertionInstanceDetails {
     /// expanded now).
     const AssertionInstanceDetails* argDetails = nullptr;
 
+    /// If an argument is being expanded, this is the instance whose actual
+    /// argument is being expanded.
+    const AssertionInstanceDetails* argInstance = nullptr;
+
     /// Indicates whether this particular instance has already been seen
     /// previously in the stack of assertion instances being expanded.
     /// Only applicable to properties, since this is illegal for sequences.
