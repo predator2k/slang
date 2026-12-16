@@ -73,9 +73,27 @@ CheckerSymbol& CheckerSymbol::fromSyntax(const Scope& scope,
                 port->direction = lastDir;
             }
 
+            // The legal types for checker formals are those legal for a property:
+            // sequence, property, event, untyped, or one of the types allowed in
+            // assertion expressions [17.2, 16.12.18].
+            auto requiresSequenceType = [](const DataTypeSyntax& type) {
+                switch (type.kind) {
+                    case SyntaxKind::SequenceType:
+                    case SyntaxKind::PropertyType:
+                    case SyntaxKind::EventType:
+                    case SyntaxKind::Untyped:
+                        return false;
+                    default:
+                        return true;
+                }
+            };
+
             if (isEmptyType(*item->type)) {
-                if (lastType)
+                if (lastType) {
+                    if (requiresSequenceType(*lastType))
+                        port->declaredType.addFlags(DeclaredTypeFlags::RequireSequenceType);
                     port->declaredType.setTypeSyntax(*lastType);
+                }
                 else {
                     port->declaredType.setType(untyped);
                     if (!item->dimensions.empty()) {
@@ -88,6 +106,8 @@ CheckerSymbol& CheckerSymbol::fromSyntax(const Scope& scope,
                 }
             }
             else {
+                if (requiresSequenceType(*item->type))
+                    port->declaredType.addFlags(DeclaredTypeFlags::RequireSequenceType);
                 port->declaredType.setTypeSyntax(*item->type);
                 lastType = item->type;
 
@@ -377,7 +397,16 @@ CheckerInstanceSymbol& CheckerInstanceSymbol::fromSyntax(
         std::span<const AttributeSymbol* const> attrs;
 
         auto setDefault = [&](std::optional<DeferredSourceRange> explicitRange) {
-            if (!port->defaultValueSyntax || port->direction != ArgumentDirection::In) {
+            // Outputs without an actual argument are left unconnected, as for
+            // module ports [17.3, 23.3.2], with a warning if they were omitted.
+            if (port->direction == ArgumentDirection::Out) {
+                if (!explicitRange)
+                    context.addDiag(diag::UnconnectedOutputPort, syntax.sourceRange())
+                        << port->name;
+                return;
+            }
+
+            if (!port->defaultValueSyntax) {
                 auto code = explicitRange ? diag::CheckerArgCannotBeEmpty : diag::UnconnectedArg;
                 auto& diag = context.addDiag(code, explicitRange ? explicitRange->get()
                                                                  : syntax.sourceRange());
@@ -459,7 +488,7 @@ CheckerInstanceSymbol& CheckerInstanceSymbol::fromSyntax(
                     // For explicit named port connections, having an empty expression means no
                     // connection, so we never take the default value here.
                     expr = conn.expr;
-                    if (!expr) {
+                    if (!expr && port->direction != ArgumentDirection::Out) {
                         auto& diag = context.addDiag(diag::CheckerArgCannotBeEmpty,
                                                      conn.sourceRange());
                         diag << port->name;
@@ -622,9 +651,13 @@ public:
     CheckerMemberVisitor(const CheckerInstanceBodySymbol& body) : body(body) {}
 
     void handle(const ProceduralBlockSymbol& symbol) {
-        // Everything is allowed in final blocks.
-        if (symbol.procedureKind == ProceduralBlockKind::Final)
+        // Final procedures have no restrictions on their statements, but their
+        // expressions are subject to the restrictions on references to the enclosing
+        // scope [17.2].
+        if (symbol.procedureKind == ProceduralBlockKind::Final) {
+            visitAssertion(symbol);
             return;
+        }
 
         // Implicit procedures created for assertions don't have procedural
         // restrictions, but their expressions are still subject to the
@@ -666,8 +699,23 @@ public:
     }
 
     void handle(const CallExpression& expr) {
-        if (inAssignmentRhs && expr.hasOutputArgs())
-            body.addDiag(diag::CheckerFuncArg, expr.sourceRange);
+        if (inAssignmentRhs) {
+            // Function calls in checker variable assignments have the same restrictions
+            // as function calls in concurrent assertions [17.8].
+            if (expr.hasOutputArgs()) {
+                body.addDiag(diag::CheckerFuncArg, expr.sourceRange);
+            }
+            else if (!expr.isSystemCall()) {
+                auto& function = *std::get<0>(expr.subroutine);
+                if (function.subroutineKind == SubroutineKind::Function) {
+                    if (auto written = function.findSideEffect()) {
+                        auto& diag = body.addDiag(diag::CheckerFuncSideEffect, expr.sourceRange);
+                        diag << function.name << written->name;
+                        diag.addNote(diag::NoteDeclarationHere, written->location);
+                    }
+                }
+            }
+        }
 
         visitDefault(expr);
     }

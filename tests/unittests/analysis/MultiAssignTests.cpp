@@ -1817,9 +1817,10 @@ endmodule
 
     auto tree = SyntaxTree::fromText(code);
     compilation.addSyntaxTree(tree);
+    // Checker outputs without an actual argument are left unconnected [17.3].
     auto& diags = compilation.getAllDiagnostics();
     REQUIRE(diags.size() == 1);
-    CHECK(diags[0].code == diag::UnconnectedArg);
+    CHECK(diags[0].code == diag::UnconnectedOutputPort);
     compilation.freeze();
 
     analysisManager.analyze(compilation);

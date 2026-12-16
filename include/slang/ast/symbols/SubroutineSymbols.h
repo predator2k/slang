@@ -125,6 +125,11 @@ public:
     /// Returns true if the subroutine has output, inout, or non-const ref arguments.
     bool hasOutputArgs() const;
 
+    /// Returns a variable declared outside of this function, or outside of a function
+    /// it calls, that the function writes, or nullptr if there is none. Such a write
+    /// is a side effect [16.6].
+    const ValueSymbol* findSideEffect() const;
+
     const Statement& getBody() const;
     const Type& getReturnType() const { return declaredReturnType.getType(); }
 

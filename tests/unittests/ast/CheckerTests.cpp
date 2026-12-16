@@ -188,26 +188,25 @@ endmodule
     compilation.addSyntaxTree(tree);
 
     auto diags = compilation.getAllDiagnostics().filter({diag::ImplicitNet});
-    REQUIRE(diags.size() == 19);
+    REQUIRE(diags.size() == 18);
     CHECK(diags[0].code == diag::ExpectedIdentifier);
     CHECK(diags[1].code == diag::CheckerArgCannotBeEmpty);
     CHECK(diags[2].code == diag::ExpressionNotAssignable);
     CHECK(diags[3].code == diag::SignConversion);
     CHECK(diags[4].code == diag::WidthExpand);
     CHECK(diags[5].code == diag::TooManyPortConnections);
-    CHECK(diags[6].code == diag::UnconnectedArg);
+    CHECK(diags[6].code == diag::UnconnectedOutputPort);
     CHECK(diags[7].code == diag::UnconnectedArg);
     CHECK(diags[8].code == diag::UnconnectedArg);
-    CHECK(diags[9].code == diag::UnconnectedArg);
+    CHECK(diags[9].code == diag::UnconnectedOutputPort);
     CHECK(diags[10].code == diag::CheckerArgCannotBeEmpty);
     CHECK(diags[11].code == diag::PortDoesNotExist);
     CHECK(diags[12].code == diag::ImplicitNamedPortNotFound);
     CHECK(diags[13].code == diag::UsedBeforeDeclared);
     CHECK(diags[14].code == diag::CheckerArgCannotBeEmpty);
-    CHECK(diags[15].code == diag::CheckerArgCannotBeEmpty);
-    CHECK(diags[16].code == diag::MixingOrderedAndNamedPorts);
+    CHECK(diags[15].code == diag::MixingOrderedAndNamedPorts);
+    CHECK(diags[16].code == diag::UndeclaredIdentifier);
     CHECK(diags[17].code == diag::UndeclaredIdentifier);
-    CHECK(diags[18].code == diag::UndeclaredIdentifier);
 }
 
 TEST_CASE("Checker invalid instantiations") {
@@ -1358,4 +1357,63 @@ endmodule
     REQUIRE(diags.size() == 2);
     CHECK(diags[0].code == diag::AutoFromNonProcedural);
     CHECK(diags[1].code == diag::AutoFromNonProcedural);
+}
+
+TEST_CASE("Checker and let formal types, side effects, and final block references") {
+    auto tree = SyntaxTree::fromText(R"(
+class C;
+    int total;
+endclass
+
+module m;
+    logic clk, a;
+    chandle h;
+    int calls;
+    int pending[$];
+    C obj = new;
+
+    // Typed let and checker formals use the types allowed in assertions [11.12, 17.2].
+    let is_set(chandle c) = c != null;
+    checker c1(logic x, chandle p, event e);
+        a1: assert property (@e x);
+    endchecker
+
+    // Functions in checker variable assignments have no side effects [17.8].
+    checker c2(logic x, event e);
+        bit q;
+        function automatic bit count_and_pass(bit v);
+            calls = calls + 1;
+            return v;
+        endfunction
+        always_ff @e q <= count_and_pass(x);
+    endchecker
+
+    // Final procedures can't refer to elements or members of dynamic variables
+    // of the enclosing scope [17.2].
+    checker c3;
+        final $display("%0d %0d", pending[0], obj.total);
+    endchecker
+
+    // Checker outputs connected with an empty connection are unconnected [17.3].
+    checker c4(logic x, event e, output bit z);
+        always_ff @e z <= x;
+    endchecker
+
+    c1 u1(a, h, posedge clk);
+    c2 u2(a, posedge clk);
+    c3 u3();
+    c4 u4(.x(a), .e(posedge clk), .z());
+endmodule
+)");
+
+    Compilation compilation;
+    compilation.addSyntaxTree(tree);
+
+    auto& diags = compilation.getAllDiagnostics();
+    REQUIRE(diags.size() == 5);
+    CHECK(diags[0].code == diag::AssertionExprType);
+    CHECK(diags[1].code == diag::AssertionExprType);
+    CHECK(diags[2].code == diag::CheckerFuncSideEffect);
+    CHECK(diags[3].code == diag::DynamicFromChecker);
+    CHECK(diags[4].code == diag::DynamicFromChecker);
 }

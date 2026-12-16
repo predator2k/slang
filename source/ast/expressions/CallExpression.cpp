@@ -7,14 +7,12 @@
 //------------------------------------------------------------------------------
 #include "slang/ast/expressions/CallExpression.h"
 
-#include "slang/ast/ASTVisitor.h"
 #include "slang/ast/Compilation.h"
 #include "slang/ast/Constraints.h"
 #include "slang/ast/EvalContext.h"
 #include "slang/ast/SystemSubroutine.h"
 #include "slang/ast/expressions/AssignmentExpressions.h"
 #include "slang/ast/expressions/MiscExpressions.h"
-#include "slang/ast/expressions/OperatorExpressions.h"
 #include "slang/ast/expressions/SelectExpressions.h"
 #include "slang/ast/symbols/ClassSymbols.h"
 #include "slang/ast/symbols/SubroutineSymbols.h"
@@ -207,91 +205,6 @@ bool Expression::collectArgs(const ASTContext& context, const ArgumentListSyntax
     return true;
 }
 
-// Adds the variables written by an assignment target to results.
-static void collectWrittenVariables(const Expression& target,
-                                    SmallVectorBase<const ValueSymbol*>& results) {
-    switch (target.kind) {
-        case ExpressionKind::NamedValue:
-        case ExpressionKind::HierarchicalValue:
-            results.push_back(&target.as<ValueExpressionBase>().symbol);
-            break;
-        case ExpressionKind::ElementSelect:
-            collectWrittenVariables(target.as<ElementSelectExpression>().value(), results);
-            break;
-        case ExpressionKind::RangeSelect:
-            collectWrittenVariables(target.as<RangeSelectExpression>().value(), results);
-            break;
-        case ExpressionKind::MemberAccess:
-            collectWrittenVariables(target.as<MemberAccessExpression>().value(), results);
-            break;
-        case ExpressionKind::Concatenation:
-            for (auto operand : target.as<ConcatenationExpression>().operands())
-                collectWrittenVariables(*operand, results);
-            break;
-        default:
-            break;
-    }
-}
-
-// Returns a variable declared outside of the given function (or of a function it calls)
-// that the function writes, which is a side effect [16.6], or nullptr if there is none.
-static const ValueSymbol* findSideEffect(const SubroutineSymbol& function,
-                                         SmallSet<const SubroutineSymbol*, 4>& visited) {
-    if (!visited.emplace(&function).second)
-        return nullptr;
-
-    const ValueSymbol* result = nullptr;
-    auto noteWrite = [&](const Expression& target) {
-        if (result)
-            return;
-
-        SmallVector<const ValueSymbol*> written;
-        collectWrittenVariables(target, written);
-        for (auto var : written) {
-            // Variables declared within the function, including its arguments and
-            // return value, are local to the call.
-            auto scope = var->getParentScope();
-            while (scope && scope != &function)
-                scope = scope->asSymbol().getParentScope();
-
-            if (!scope) {
-                result = var;
-                return;
-            }
-        }
-    };
-
-    auto visitor = makeVisitor(
-        [&](auto& v, const AssignmentExpression& expr) {
-            noteWrite(expr.left());
-            v.visitDefault(expr);
-        },
-        [&](auto& v, const UnaryExpression& expr) {
-            switch (expr.op) {
-                case UnaryOperator::Preincrement:
-                case UnaryOperator::Predecrement:
-                case UnaryOperator::Postincrement:
-                case UnaryOperator::Postdecrement:
-                    noteWrite(expr.operand());
-                    break;
-                default:
-                    break;
-            }
-            v.visitDefault(expr);
-        },
-        [&](auto& v, const CallExpression& call) {
-            if (!result && !call.isSystemCall()) {
-                auto& callee = *std::get<0>(call.subroutine);
-                if (callee.subroutineKind == SubroutineKind::Function)
-                    result = findSideEffect(callee, visited);
-            }
-            v.visitDefault(call);
-        });
-
-    function.getBody().visit(visitor);
-    return result;
-}
-
 static bool checkOutputArgs(const ASTContext& context, bool hasOutputArgs, SourceRange range) {
     if (context.flags.has(ASTFlags::NonProcedural) && hasOutputArgs) {
         context.addDiag(diag::NonProceduralFuncArg, range);
@@ -480,8 +393,7 @@ Expression& CallExpression::fromArgs(Compilation& comp, const Subroutine& subrou
     // Subroutines called from sequence match items are allowed to have them [16.11].
     if (context.flags.has(ASTFlags::AssertionExpr) && !context.flags.has(ASTFlags::MatchItem) &&
         symbol.subroutineKind == SubroutineKind::Function) {
-        SmallSet<const SubroutineSymbol*, 4> visited;
-        if (auto written = findSideEffect(symbol, visited)) {
+        if (auto written = symbol.findSideEffect()) {
             auto& diag = context.addDiag(diag::AssertionFuncSideEffect, range);
             diag << symbol.name << written->name;
             diag.addNote(diag::NoteDeclarationHere, written->location);

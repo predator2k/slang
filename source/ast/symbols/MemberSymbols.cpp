@@ -1780,9 +1780,13 @@ void AssertionPortSymbol::buildPorts(Scope& scope, const AssertionItemPortListSy
 
     // A typed formal of a sequence or property is either sequence, property, event,
     // untyped, or one of the types allowed in assertion expressions [16.8.1, 16.12.18].
+    // A typed formal of a let is event or one of the types allowed in assertion
+    // expressions [11.12].
     auto requiresSequenceType = [&](const DataTypeSyntax& type) {
-        if (parentKind != SymbolKind::Sequence && parentKind != SymbolKind::Property)
+        if (parentKind != SymbolKind::Sequence && parentKind != SymbolKind::Property &&
+            parentKind != SymbolKind::LetDecl) {
             return false;
+        }
 
         switch (type.kind) {
             case SyntaxKind::SequenceType:
