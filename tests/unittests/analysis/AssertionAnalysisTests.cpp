@@ -2397,10 +2397,12 @@ module m(input a, b, c, d, int e, data, data1, data2, logic clk);
         (s4(x)[*0] intersect (a, x = 1)) ##1 x == 1;
     endsequence
 
+    // s3 and s5 can never match, so they are degenerate and can't be used as a
+    // property on their own [16.12.22].
     assert property (@(posedge clk) s1);
     assert property (@(posedge clk) s2);
-    assert property (@(posedge clk) s3);
-    assert property (@(posedge clk) s5);
+    assert property (@(posedge clk) s3 or a);
+    assert property (@(posedge clk) s5 or a);
 endmodule
 )";
 

@@ -739,7 +739,7 @@ endmodule
 
     auto& diags = compilation.getAllDiagnostics();
     REQUIRE(diags.size() == 1);
-    CHECK(diags[0].code == diag::SeqNoMatch);
+    CHECK(diags[0].code == diag::SeqAdmitsNoMatch);
     CHECK(compilation.getSourceManager()->getLineNumber(diags[0].location) == 4);
 }
 
@@ -1588,23 +1588,23 @@ endmodule
     };
 
     test("(1'b1 ##[1:2] 1'b1) intersect (1'b1 ##[2:4] 1'b1)");
-    test("(1'b1 ##[1:2] 1'b1) intersect (1'b1 ##[3:4] 1'b1)", diag::SeqNoMatch);
-    test("(1'b1) intersect (1'b1[*0] ##2 1'b1)", diag::SeqNoMatch);
+    test("(1'b1 ##[1:2] 1'b1) intersect (1'b1 ##[3:4] 1'b1)", diag::SeqAdmitsNoMatch);
+    test("(1'b1) intersect (1'b1[*0] ##2 1'b1)", diag::SeqAdmitsNoMatch);
     test("(1'b1 ##1 1'b1) intersect (1'b1[*0] ##2 1'b1)");
     test("(1'b1 ##1 1'b0) intersect (1'b1[*0] ##2 1'b1)", diag::SeqNoMatch);
-    test("(1'b1) intersect (1'b1 ##[1:3] 1'b1)", diag::SeqNoMatch);
+    test("(1'b1) intersect (1'b1 ##[1:3] 1'b1)", diag::SeqAdmitsNoMatch);
     test("(1'b1 ##1 1'b1) intersect (1'b1 ##[1:3] 1'b1)");
-    test("(1'b1 ##0 1'b1) intersect (1'b1 ##[1:3] 1'b1)", diag::SeqNoMatch);
+    test("(1'b1 ##0 1'b1) intersect (1'b1 ##[1:3] 1'b1)", diag::SeqAdmitsNoMatch);
     test("(1'b1[*2]) intersect (1'b1 ##[1:3] 1'b1)");
     test("(##2 1'b1[*2]) intersect (1'b1 ##[1:3] 1'b1)");
     test("##0 a[*0:4] ##0 b[=4] ##0 c[->1:2] ##0 c[*] ##1 d[+]");
-    test("##0 a[*0:4] ##0 b[=4] ##0 c[->1:2] ##0 c[*0] ##1 d[+]", diag::SeqNoMatch);
-    test("##0 a[*0] ##0 b[=4] ##0 c[->1:2] ##0 c[*] ##1 d[+]", diag::SeqNoMatch);
+    test("##0 a[*0:4] ##0 b[=4] ##0 c[->1:2] ##0 c[*0] ##1 d[+]", diag::SeqAdmitsNoMatch);
+    test("##0 a[*0] ##0 b[=4] ##0 c[->1:2] ##0 c[*] ##1 d[+]", diag::SeqAdmitsNoMatch);
 
     test("((1 ##5 1) or (1 ##8 1)) intersect (1 ##7 1)");
-    test("(a[->1:$] intersect b[*5]) within 1", diag::SeqNoMatch);
-    test("(a[->1:4] intersect b[->5:$]) within 1", diag::SeqNoMatch);
-    test("(a[->1:4] intersect b[->5:7]) within 1", diag::SeqNoMatch);
+    test("(a[->1:$] intersect b[*5]) within 1", diag::SeqAdmitsNoMatch);
+    test("(a[->1:4] intersect b[->5:$]) within 1", diag::SeqAdmitsNoMatch);
+    test("(a[->1:4] intersect b[->5:7]) within 1", diag::SeqAdmitsNoMatch);
 }
 
 TEST_CASE("Sequence nondegeneracy tests 2") {
@@ -1651,29 +1651,29 @@ endmodule
     test("##0 c");
     test("1'b1 ##1 1'b0 ##0 d ##1 1'b1", diag::SeqNoMatch);
     test("1'b1 ##1 1'b1 ##0 d ##1 1'b1");
-    test("b ##0 a[*0]", diag::SeqNoMatch);
+    test("b ##0 a[*0]", diag::SeqAdmitsNoMatch);
     test("b ##0 a[*1]");
     test("a[*0] ##1 b");
     test("a ##1 b[*0] ##0 c");
-    test("a ##1(b[*0] ##0 c)", diag::SeqNoMatch);
+    test("a ##1(b[*0] ##0 c)", diag::SeqAdmitsNoMatch);
 
     test("(1 ##1 0)[*0]", diag::SeqNoMatch);
     test("(a[*0] ##1 a[*0])[*1]", diag::SeqEmptyMatch);
     test("(a[*0] ##2 a[*0])[*1]");
-    test("not (a[*0] ##0 b)", diag::SeqNoMatch);
+    test("not (a[*0] ##0 b)", diag::SeqAdmitsNoMatch);
     test("not (a[*0] ##1 b)");
 
-    test("(1'b1) intersect (##[1:3] 1'b1 ##0 1'b1[*0:3] ##[2:3] 1'b1[*1])", diag::SeqNoMatch);
-    test("(1'b1) intersect (##[1:3] 1'b1 ##0 1'b1[*0:3] ##[2:3] 1'b1[*0])", diag::SeqNoMatch);
-    test("(1'b1) intersect (##[0:3] 1'b1 ##1 1'b1[*0:2] ##[2:3] 1'b1[*0])", diag::SeqNoMatch);
+    test("(1'b1) intersect (##[1:3] 1'b1 ##0 1'b1[*0:3] ##[2:3] 1'b1[*1])", diag::SeqAdmitsNoMatch);
+    test("(1'b1) intersect (##[1:3] 1'b1 ##0 1'b1[*0:3] ##[2:3] 1'b1[*0])", diag::SeqAdmitsNoMatch);
+    test("(1'b1) intersect (##[0:3] 1'b1 ##1 1'b1[*0:2] ##[2:3] 1'b1[*0])", diag::SeqAdmitsNoMatch);
     test("(1'b1) intersect (##[0:3] 1'b1[*0:2])");
     test("(1'b1) intersect (##[0:3] 1'b1[*0])");
     test("(1'b1) intersect (##[0:3] 1'b1)");
     test("(1'b1) intersect (1'b1[*0] ##[0:3] 1'b1)");
     test("(1'b1) intersect (1'b1[*0:2] ##[0:3] 1'b1)");
-    test("(1'b1) intersect (1'b1 ##[1:3] 1'b1)", diag::SeqNoMatch);
+    test("(1'b1) intersect (1'b1 ##[1:3] 1'b1)", diag::SeqAdmitsNoMatch);
     test("1[+] intersect (1'b1 ##5 1'b1)");
-    test("(1'b1 ##4 1'b1) within (1'b1 ##1 1'b1)", diag::SeqNoMatch);
+    test("(1'b1 ##4 1'b1) within (1'b1 ##1 1'b1)", diag::SeqAdmitsNoMatch);
     test("1'b0 ##2 1'b1", diag::SeqNoMatch);
     test("1[*2]");
     test("1[*0]", diag::SeqEmptyMatch);
@@ -1701,22 +1701,22 @@ endmodule
 
     test("first_match(a and b)");
     test("(first_match(a and b))[*0]", diag::SeqEmptyMatch);
-    test("first_match(a and (b[*0] ##0 b))", diag::SeqNoMatch);
+    test("first_match(a and (b[*0] ##0 b))", diag::SeqAdmitsNoMatch);
     test("@clk a ##1 b");
-    test("@clk a[*0] ##0 b", diag::SeqNoMatch);
+    test("@clk a[*0] ##0 b", diag::SeqAdmitsNoMatch);
     test("strong(a ##1 b)");
-    test("strong(a ##0 b[*0])", diag::SeqNoMatch);
+    test("strong(a ##0 b[*0])", diag::SeqAdmitsNoMatch);
     test("weak(a intersect b)");
-    test("weak(a intersect ##2 b)", diag::SeqNoMatch);
+    test("weak(a intersect ##2 b)", diag::SeqAdmitsNoMatch);
     test("accept_on(b) sync_reject_on(c) sync_accept_on(d) reject_on(e) b ##1 c");
-    test("accept_on(b) b intersect ##2 b", diag::SeqNoMatch);
+    test("accept_on(b) b intersect ##2 b", diag::SeqAdmitsNoMatch);
     test("accept_on(b) ##2 b intersect ##2 b");
-    test("accept_on(b) b[*0] ##0 b", diag::SeqNoMatch);
+    test("accept_on(b) b[*0] ##0 b", diag::SeqAdmitsNoMatch);
 
     test("if (b) a ##1 c else d ##1 e");
     test("if (1'b0) a ##1 c else d ##1 e");
     test("if (1'b1) a ##1 c else d ##1 e");
-    test("if (a) b intersect ##2 b", diag::SeqNoMatch);
+    test("if (a) b intersect ##2 b", diag::SeqAdmitsNoMatch);
     test("if (a) ##2 b intersect ##2 b");
     test("case (b) 1'b0: 1 ##1 b; 1'b1: a and b; default: 1 |-> b; endcase");
     test("case (b) 1'b0: 1 ##1 b; 1'b1: a and b; default: 1[*0] |-> b; endcase",
@@ -2737,4 +2737,26 @@ endmodule
     REQUIRE(diags.size() == 2);
     CHECK(diags[0].code == diag::AssertionExprType);
     CHECK(diags[1].code == diag::AssertionExprType);
+}
+
+TEST_CASE("Structurally unmatchable sequences are degenerate") {
+    auto tree = SyntaxTree::fromText(R"(
+module m;
+    logic clk, a, b, c, d, e;
+    assert property (@(posedge clk) ((a ##1 b) intersect (c ##2 d)) |=> e);
+    assert property (@(posedge clk) ((a ##1 b) intersect (c ##2 d)) |-> e);
+    assert property (@(posedge clk) (1'b0 ##1 b) or ((a ##1 b) intersect (c ##2 d)));
+    assert property (@(posedge clk) 1'b0 |=> e);
+endmodule
+)");
+
+    Compilation compilation;
+    compilation.addSyntaxTree(tree);
+
+    auto& diags = compilation.getAllDiagnostics();
+    REQUIRE(diags.size() == 4);
+    CHECK(diags[0].code == diag::SeqAdmitsNoMatch);
+    CHECK(diags[1].code == diag::SeqAdmitsNoMatch);
+    CHECK(diags[2].code == diag::SeqNoMatch);
+    CHECK(diags[3].code == diag::SeqNoMatch);
 }

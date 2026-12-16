@@ -164,11 +164,15 @@ static void enforceNondegeneracy(const AssertionExpr& expr, const ASTContext& co
             range = syntax.sourceRange();
 
         if (seqNondegen.isAlwaysFalse) {
+            // An always false boolean still matches the letter that satisfies every
+            // boolean [F.5], so the sequence is nondegenerate and this is only a warning.
             auto& diag = context.addDiag(diag::SeqNoMatch, syntax.sourceRange());
             diag.addNote(diag::NoteAlwaysFalse, range);
         }
         else {
-            context.addDiag(diag::SeqNoMatch, range);
+            // A sequence that can't match because of its structure is degenerate, which
+            // every context that checks nondegeneracy forbids [16.12.22].
+            context.addDiag(diag::SeqAdmitsNoMatch, range);
         }
     }
     else if (nondegRequirement == NR::OverlapOp) {
@@ -800,6 +804,18 @@ AssertionExpr::NondegeneracyCheckResult SequenceConcatExpr::checkNondegeneracyIm
     NondegeneracyCheckResult result;
     bool admitsEmpty = true;
     bool admitsNoMatch = false;
+
+    // Whether the sequence admits no match because of its structure, rather than
+    // only because some boolean in it is always false (see enforceNondegeneracy).
+    bool structuralNoMatch = false;
+    auto noteNoMatch = [&](const NondegeneracyCheckResult& elem) {
+        const bool structural = !elem.isAlwaysFalse;
+        if (!admitsNoMatch || (structural && !structuralNoMatch))
+            result.noMatchRange = elem.noMatchRange;
+        admitsNoMatch = true;
+        structuralNoMatch |= structural;
+    };
+
     auto left = elements.begin();
     SLANG_ASSERT(left != elements.end());
 
@@ -808,14 +824,11 @@ AssertionExpr::NondegeneracyCheckResult SequenceConcatExpr::checkNondegeneracyIm
     if (left->delay.min != 0 || !leftNondegenSt.has(NondegeneracyStatus::AdmitsEmpty))
         admitsEmpty = false;
 
-    if (leftNondegenSt.has(NondegeneracyStatus::AdmitsNoMatch)) {
-        admitsNoMatch = true;
-        result.noMatchRange = leftNondegen.noMatchRange;
-        result.isAlwaysFalse = leftNondegen.isAlwaysFalse;
-    }
+    if (leftNondegenSt.has(NondegeneracyStatus::AdmitsNoMatch))
+        noteNoMatch(leftNondegen);
 
     // See SystemVerilog LRM sections 16.9.2.1 and F.3.4.2.2 for details
-    while (admitsEmpty || !admitsNoMatch) {
+    while (admitsEmpty || !structuralNoMatch) {
         const auto right = left + 1;
         if (right == elements.end())
             break;
@@ -823,11 +836,8 @@ AssertionExpr::NondegeneracyCheckResult SequenceConcatExpr::checkNondegeneracyIm
         // If any element of concat sequence is no match then all concat sequence is no match.
         const auto rightNondegen = right->sequence->checkNondegeneracy();
         const auto rightNondegenSt = rightNondegen.status;
-        if (rightNondegenSt.has(NondegeneracyStatus::AdmitsNoMatch)) {
-            admitsNoMatch = true;
-            result.noMatchRange = rightNondegen.noMatchRange;
-            result.isAlwaysFalse = rightNondegen.isAlwaysFalse;
-        }
+        if (rightNondegenSt.has(NondegeneracyStatus::AdmitsNoMatch))
+            noteNoMatch(rightNondegen);
 
         if (!rightNondegenSt.has(NondegeneracyStatus::AdmitsEmpty))
             admitsEmpty = false;
@@ -835,27 +845,27 @@ AssertionExpr::NondegeneracyCheckResult SequenceConcatExpr::checkNondegeneracyIm
         if (right->delay.min == 0u && right->delay.max == 0u) {
             admitsEmpty = false;
 
+            // These cases can't match because of the structure of the sequence.
             auto setNoMatchRange = [&] {
                 auto ls = left->sequence->syntax;
                 auto rs = right->sequence->syntax;
-                if (ls && rs) {
+                if (ls && rs)
                     result.noMatchRange = {ls->getFirstToken().location(), rs->sourceRange().end()};
-                    result.isAlwaysFalse = false;
-                }
+                admitsNoMatch = true;
+                structuralNoMatch = true;
             };
 
             // (empty ##0 seq) does not result in a match
             // We need to check that case if and only if we are at the start of concat sequence
             // because empty parts in the middle of concat sequence are processed by the next `if`
-            if (left == elements.begin() && !admitsNoMatch &&
+            if (left == elements.begin() && !structuralNoMatch &&
                 leftNondegenSt.has(NondegeneracyStatus::AcceptsOnlyEmpty)) {
-                admitsNoMatch = true;
                 setNoMatchRange();
             }
 
             // (seq ##0 empty) does not result in a match.
-            if (rightNondegenSt.has(NondegeneracyStatus::AcceptsOnlyEmpty) && !admitsNoMatch) {
-                admitsNoMatch = true;
+            if (rightNondegenSt.has(NondegeneracyStatus::AcceptsOnlyEmpty) &&
+                !structuralNoMatch) {
                 setNoMatchRange();
             }
         }
@@ -869,8 +879,10 @@ AssertionExpr::NondegeneracyCheckResult SequenceConcatExpr::checkNondegeneracyIm
 
     if (admitsEmpty)
         result.status |= NondegeneracyStatus::AdmitsEmpty;
-    if (admitsNoMatch)
+    if (admitsNoMatch) {
         result.status |= NondegeneracyStatus::AdmitsNoMatch;
+        result.isAlwaysFalse = !structuralNoMatch;
+    }
     return result;
 }
 
@@ -1344,20 +1356,35 @@ AssertionExpr::NondegeneracyCheckResult BinaryAssertionExpr::checkNondegeneracyI
     const bool leftAdmitsNoMatch = leftNondegenSt.has(NondegeneracyStatus::AdmitsNoMatch);
     const bool rightAdmitsNoMatch = rightNondegenSt.has(NondegeneracyStatus::AdmitsNoMatch);
 
+    // A side admits no match structurally if it does so even when every boolean can be
+    // true (see enforceNondegeneracy). 'or' needs both sides to admit no match, so it
+    // does so structurally only if both sides do; the other operators need just one
+    // side, or a conflict between the lengths of the sides, which is structural.
+    const bool leftStructural = leftAdmitsNoMatch && !leftNondegen.isAlwaysFalse;
+    const bool rightStructural = rightAdmitsNoMatch && !rightNondegen.isAlwaysFalse;
+
     NondegeneracyCheckResult res;
-    auto joinNoMatchReasons = [&] {
-        if (leftAdmitsNoMatch) {
+    auto joinNoMatchReasons = [&](bool lengthConflict = false) {
+        const bool bothNeeded = op == BinaryAssertionOperator::Or;
+        const bool structural = bothNeeded ? (leftStructural && rightStructural)
+                                           : (leftStructural || rightStructural || lengthConflict);
+        res.isAlwaysFalse = !structural;
+
+        if (structural && !bothNeeded && !leftStructural && !rightStructural) {
+            if (left.syntax && right.syntax) {
+                res.noMatchRange = {left.syntax->getFirstToken().location(),
+                                    right.syntax->sourceRange().end()};
+            }
+        }
+        else if (leftAdmitsNoMatch && (leftStructural == structural || !rightAdmitsNoMatch)) {
             res.noMatchRange = leftNondegen.noMatchRange;
-            res.isAlwaysFalse = leftNondegen.isAlwaysFalse;
         }
         else if (rightAdmitsNoMatch) {
             res.noMatchRange = rightNondegen.noMatchRange;
-            res.isAlwaysFalse = rightNondegen.isAlwaysFalse;
         }
         else if (left.syntax && right.syntax) {
             res.noMatchRange = {left.syntax->getFirstToken().location(),
                                 right.syntax->sourceRange().end()};
-            res.isAlwaysFalse = false;
         }
     };
 
@@ -1392,10 +1419,10 @@ AssertionExpr::NondegeneracyCheckResult BinaryAssertionExpr::checkNondegeneracyI
             // possible overlap in their length ranges.
             const auto leftLen = left.computeSequenceLength();
             const auto rightLen = right.computeSequenceLength();
-            if (leftAdmitsNoMatch || rightAdmitsNoMatch ||
-                (leftLen && rightLen && !leftLen->canIntersect(*rightLen))) {
+            const bool lengthConflict = leftLen && rightLen && !leftLen->canIntersect(*rightLen);
+            if (leftAdmitsNoMatch || rightAdmitsNoMatch || lengthConflict) {
                 res.status |= NondegeneracyStatus::AdmitsNoMatch;
-                joinNoMatchReasons();
+                joinNoMatchReasons(lengthConflict);
             }
             break;
         }
@@ -1407,10 +1434,10 @@ AssertionExpr::NondegeneracyCheckResult BinaryAssertionExpr::checkNondegeneracyI
             // right side delay range.
             const auto leftLen = left.computeSequenceLength();
             const auto rightLen = right.computeSequenceLength();
-            if (leftAdmitsNoMatch || rightAdmitsNoMatch ||
-                (leftLen && rightLen && !leftLen->canBeWithin(*rightLen))) {
+            const bool lengthConflict = leftLen && rightLen && !leftLen->canBeWithin(*rightLen);
+            if (leftAdmitsNoMatch || rightAdmitsNoMatch || lengthConflict) {
                 res.status |= NondegeneracyStatus::AdmitsNoMatch;
-                joinNoMatchReasons();
+                joinNoMatchReasons(lengthConflict);
             }
             break;
         }

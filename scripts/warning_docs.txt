@@ -1252,7 +1252,11 @@ endmodule
 ```
 
 -Wseq-no-match
-Warns about a sequence expression that can never be matched.
+Warns about a sequence expression that can never be matched because some boolean
+in it is always false. Such a sequence is still nondegenerate as the LRM defines
+it [F.5], so it is only a warning. A sequence that can never match because of its
+structure, such as an intersect of sequences whose lengths can't be equal, is
+degenerate and is an error where the LRM requires a nondegenerate sequence [16.12.22].
 ```
 module top(input clk);
     assert property (@(posedge clk) (1'b1 ##1 1'b0) intersect (1'b1[*0] ##2 1'b1));
