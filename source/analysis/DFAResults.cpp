@@ -154,12 +154,26 @@ const TimingControl* DFAResults::inferClock(AnalysisContext& context, const Symb
     const TimingControl* eventControl = nullptr;
     for (auto stmt : getTimedStatements()) {
         switch (stmt->kind) {
-            case StatementKind::ExpressionStatement:
-                // Non-blocking assignments are ignored, blocking assignments
-                // prevent clock inference.
-                if (stmt->as<ExpressionStatement>().expr.as<AssignmentExpression>().isBlocking())
+            case StatementKind::ExpressionStatement: {
+                // Blocking assignments prevent clock inference. Non-blocking assignments
+                // don't block, but an intra-assignment event control is still an event
+                // control in the procedure.
+                auto& assign = stmt->as<ExpressionStatement>().expr.as<AssignmentExpression>();
+                if (assign.isBlocking())
                     return nullptr;
+
+                auto timing = assign.timingControl;
+                if (timing && timing->kind == TimingControlKind::RepeatedEvent)
+                    timing = &timing->as<RepeatedEventControl>().event;
+
+                if (timing && (timing->kind == TimingControlKind::SignalEvent ||
+                               timing->kind == TimingControlKind::EventList)) {
+                    if (eventControl)
+                        return nullptr;
+                    eventControl = timing;
+                }
                 break;
+            }
             case StatementKind::Timed: {
                 auto& timed = stmt->as<TimedStatement>();
                 switch (timed.timing.kind) {

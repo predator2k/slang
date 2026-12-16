@@ -51,6 +51,25 @@ TEST_CASE("Procedure inferred clocks") {
         always @(posedge clk) begin assert property(p); end
     )") == "@(posedge clk)");
 
+    // An intra-assignment event control on a nonblocking assignment is a second
+    // event control in the procedure, so no clock is inferred [16.14.6].
+    CHECK(testInferredClock(R"(
+        logic clk, strobe, d, q;
+        always @(posedge clk) begin
+            q <= @(posedge strobe) d;
+            assert property (p);
+        end
+    )") == "clk_default");
+
+    // An intra-assignment delay is neither blocking nor an event control.
+    CHECK(testInferredClock(R"(
+        logic clk, d, q;
+        always @(posedge clk) begin
+            q <= #1 d;
+            assert property (p);
+        end
+    )") == "@(posedge clk)");
+
     CHECK(testInferredClock(R"(
         logic clk, reset;
         logic [7:0] cnt;
