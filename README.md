@@ -24,7 +24,7 @@ This branch (`sv-tests-conformance`) together with [predator2k/sv-tests](https:/
 | `veer-el2` (`veer-el2_sim`) | The generator leaves `design/lib` off the include path and compiles the testbench that is only for triple modular redundancy builds. | sv-tests generator |
 | `regress-vlg_br_gh1497a_iv`, `regress-vlg_br_gh1497b_iv` | `(posedge clk => q)` has no data source, which IEEE 1800-2017 forbids (A.7.4) and 1800-2023 allows (A.7.2). slang rejected it under both editions. | slang accepts it under `--std=1800-2023`, and the sv-tests runner checks every test as 1800-2023 |
 | `regress-vlg_fscanf_u_warn_iv`, `regress-vlg_fscanf_z_warn_iv` | slang reported excess `$fscanf` arguments as an error, but 21.3.4.3 says they are ignored. | slang, which now reports them with the `-Wscanf-too-many-args` warning |
-| `uvm_c_stimulus_bl_example`, `uvm_tb_build_ss_tb` | The examples override the protected `uvm_reg::sample` with a public method, which 8.20 forbids, so slang is correct. | sv-tests runner, which reports it as a warning for the `uvm-examples` tag |
+| `uvm_c_stimulus_bl_example`, `uvm_tb_build_ss_tb` | The examples override the protected `sample` methods of `uvm_reg` and `uvm_reg_block` with public ones, which 8.20 forbids, so slang is correct. | sv-tests patch that declares the overrides `protected` |
 
 ### `Slang_parse` runner failures
 
@@ -44,7 +44,7 @@ All 324 failures are tests expected to fail that `--parse-only` accepted:
 
 ### Tests that are not passed, and why
 
-The two runners skip some tests rather than pass them, some tests pass only through a change to sv-tests, and upstream sv-tests still has all of the failures above.
+The two runners skip some tests rather than pass them, sv-tests is changed where its test code doesn't follow IEEE 1800, and upstream sv-tests still has all of the failures above. The tests are checked against IEEE 1800 even where that means changing a test, and every change records its reason.
 
 The `Slang` runner skips 6 tests. Both groups come from upstream sv-tests metadata:
 
@@ -64,14 +64,17 @@ The `Slang_parse` runner skips 365 tests. Only the first group comes from the sv
 | `delay_control_sim`, `delay_control_two_blocks_sim`, `event_control_simulation`, `event_control_simulation_minimal` | These are expected to pass, and upstream types them without `parsing`. The `Slang` runner passes them. |
 | `ibex` (`ibex-sim`), `veer-eh1` (`veer-eh1-sim`), `veer-el2` (`veer-el2_sim`) | Their `compatible-runners` list leaves out `slang-parse`. The `Slang` runner passes them. |
 
-These tests pass only through a change to sv-tests, and slang is left unchanged on purpose:
+The sv-tests fork changes these tests and the runner, for these reasons:
 
-| Tests | Reason slang is not changed |
-| --- | --- |
-| `uvm_c_stimulus_bl_example`, `uvm_tb_build_ss_tb` | The code overrides a protected virtual method as public, which 8.20 forbids. slang still reports it, as a warning for the `uvm-examples` tag only, rather than accepting code the LRM forbids. |
-| `regress-vlg_br_gh1497a_iv`, `regress-vlg_br_gh1497b_iv` | The code is illegal in IEEE 1800-2017, which is slang's default edition. slang keeps rejecting it under 1800-2017, and sv-tests checks every test as 1800-2023. |
-| `uvm_c_stimulus_bl_example`, `uvm_register_mem_example`, `uvm_register_spi_bl_tb`, `uvm_tb_build_bl_tb` | Seven testbench tops include `` `timescale `` inside a module, which 1800-2023 22.7 forbids. A patch in sv-tests moves the include in front of the module rather than relaxing slang. |
-| `cva6_*` (4 tests), `RgGen`, `veer-el2` | The sv-tests generators are out of date with their pinned sources, and every tool fails these tests. Nothing in slang is wrong. |
+| Change | Tests | Reason |
+| --- | --- | --- |
+| Run slang with `--std=1800-2023` | All | 1800-2023 is the current edition of the LRM. `regress-vlg_br_gh1497a_iv` and `regress-vlg_br_gh1497b_iv` need it, because their specify paths without a data source are illegal in 1800-2017 (A.7.4) and legal in 1800-2023 (A.7.2). |
+| Move `` `include "timescale.v" `` in front of the module (`conf/generators/patches/uvm-examples/0001`) | `uvm_c_stimulus_bl_example`, `uvm_register_mem_example`, `uvm_register_spi_bl_tb`, `uvm_tb_build_bl_tb` | Seven testbench tops specify `` `timescale `` inside a module, which 1800-2023 22.7 forbids. |
+| Declare the register model `sample` overrides `protected` (`conf/generators/patches/uvm-examples/0002`) | `uvm_c_stimulus_bl_example`, `uvm_tb_build_ss_tb` | The overrides are public while `uvm_reg::sample` and `uvm_reg_block::sample` are protected, and 8.20 requires identical qualifiers on a virtual method override. |
+| Zero the fx68k register file with declaration initializers instead of an `initial` block (`conf/generators/patches/fx68k/0001`) | `fx68k` | `regs68L` and `regs68H` are assigned in an `always_ff` procedure, and 9.2.2.4 with 9.2.2.2 forbids any other process from assigning them. |
+| Remove every option that relaxed slang's checks | All | The runner passed `-Wno-error` for `index-oob`, `range-oob`, `range-width-oob`, `range-select-reversed`, and `virtual-visibility-mismatch`, plus `-Wno-duplicate-definition`, `--ignore-unknown-modules`, `--allow-self-determined-stream-concat`, `--allow-use-before-declare`, `--allow-dup-initial-drivers`, and `--parse-only` for `bp_lce`, `bp_uce`, and `bp_multicore`. Out-of-bounds selects are legal (7.4.6, 11.5.1), and slang now reports them as warnings by default. No test uses a reversed part-select, which 11.5.1 forbids. The two patches above fix the other code the LRM forbids, and ariane, ibex, and black-parrot elaborate without their options. |
+| Check expected ivtest failures by parsing only when their error is a syntax error | 295 ivtest tests | ivtest's `CE` and `RE` markers don't say whether an error is in the syntax. The errors in these tests are semantic, so only elaboration can find them. |
+| Fix the cva6, RgGen, and veer-el2 generators | `cva6_*` (4 tests), `RgGen`, `veer-el2` | The generators are out of date with their pinned sources, and every tool fails these tests. |
 
 Upstream sv-tests run with upstream slang still has all 12 `Slang` failures and all 324 `Slang_parse` failures listed above. No pull requests were opened. Reaching 100% upstream would need the slang maintainers to merge this branch, the sv-tests maintainers to merge the fork's changes, and sv-tests to update its slang submodule.
 
