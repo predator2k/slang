@@ -2786,3 +2786,30 @@ endmodule
     CHECK(diags[0].code == diag::DeferredAssertDynamicRefArg);
     CHECK(diags[1].code == diag::DeferredAssertDynamicRefArg);
 }
+
+TEST_CASE("Bound checker actuals that use wildcard imports of the target") {
+    auto tree = SyntaxTree::fromText(R"(
+package p;
+    logic en;
+endpackage
+
+checker c(logic r, logic g, event e);
+    a1: assert property (@e r |=> g);
+endchecker
+
+module dut(input logic clk, input logic req, output logic gnt);
+    import p::*;
+    always_ff @(posedge clk) gnt <= req && en;
+endmodule
+
+module top;
+    logic clk, r, g;
+    dut u(.clk(clk), .req(r), .gnt(g));
+    bind dut c u_c(en, gnt, posedge clk);
+endmodule
+)");
+
+    Compilation compilation;
+    compilation.addSyntaxTree(tree);
+    NO_COMPILATION_ERRORS;
+}

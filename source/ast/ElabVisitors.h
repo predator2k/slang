@@ -271,6 +271,13 @@ struct DiagnosticVisitor : public ASTVisitor<DiagnosticVisitor> {
         if (finishedEarly())
             return;
 
+        // As for module instances, skip checkers created by bind directives while
+        // force elaborating a scope for wildcard imports: their connections can't
+        // add imported symbols, and binding them now can re-enter the binding of
+        // their own arguments. They are visited during normal elaboration.
+        if (!visitInstances && symbol.body.flags.has(InstanceFlags::FromBind))
+            return;
+
         visit(symbol.body);
 
         if (!finishedEarly()) {
