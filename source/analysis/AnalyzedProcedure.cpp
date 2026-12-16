@@ -110,9 +110,12 @@ AnalyzedProcedure::AnalyzedProcedure(AnalysisContext& context, const Symbol& ana
 
         auto& procedure = analyzedSymbol.as<ProceduralBlockSymbol>();
         if (procKind == ProceduralBlockKind::Always) {
-            // Generic always procedures must have timing controls
-            if (!procedure.isFromAssertion && timingControls.empty() &&
-                getTaskTimingControls().second.empty()) {
+            // Generic always procedures must have timing controls. An always procedure
+            // whose body is a single concurrent assertion statement is equivalent to
+            // that statement written outside of procedural code [16.14.5].
+            if (!procedure.isFromAssertion &&
+                procedure.getBody().kind != StatementKind::ConcurrentAssertion &&
+                timingControls.empty() && getTaskTimingControls().second.empty()) {
                 context.addDiag(procedure, diag::AlwaysWithoutTimingControl, procedure.location);
             }
         }

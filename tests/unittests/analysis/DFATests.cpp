@@ -827,6 +827,10 @@ module timing_test;
     always begin
         assert property (@(posedge clk) a |=> b);
     end
+    // This is fine, because a single concurrent assertion statement as the body
+    // is equivalent to writing it outside of procedural code [16.14.5].
+    always assert property (@(posedge clk) a |=> b);
+    always cover property (@(posedge clk) a ##1 b);
     // Test subroutine calls
     function void my_func();
         // No timing control in function
