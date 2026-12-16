@@ -42,6 +42,39 @@ All 324 failures are tests expected to fail that `--parse-only` accepted:
 | Only a function call can be void cast (A.6.9) | `regress-sv_sv_void_cast_fail3_iv` |
 | A parameter outside a parameter port list needs a value (A.2.4) | `regress-sv_parameter_no_default_fail2_iv` |
 
+### Tests that are not passed, and why
+
+The two runners skip some tests rather than pass them, some tests pass only through a change to sv-tests, and upstream sv-tests still has all of the failures above.
+
+The `Slang` runner skips 6 tests. Both groups come from upstream sv-tests metadata:
+
+| Tests | Reason |
+| --- | --- |
+| `property_disable_iff_fail_test`, `property_local_var_fail_test`, `sequence_local_var_fail_test`, `tagged_union_member_access_inv` | These are typed `simulation` only. Their failure happens at run time, as a failing assertion or a read of the wrong tagged union member, and slang is a compiler front end without a simulator. |
+| `veer-el2` (`veer-el2_synth`), `veer-eh1` (`veer-eh1-synth`) | Their `compatible-runners` list leaves out `slang`. The `Slang` runner elaborates the same cores through `veer-el2_sim` and `veer-eh1-sim`. |
+
+The `Slang_parse` runner skips 365 tests. Only the first group comes from the sv-tests fork; the others come from upstream metadata:
+
+| Tests | Reason |
+| --- | --- |
+| 295 ivtest tests expected to fail | Their errors are semantic, so `--parse-only` can only find them by doing name resolution and elaboration, which is what that mode exists to skip. The fork checks them by elaboration only, and the `Slang` runner rejects all 295. |
+| 54 tests expected to fail and typed `simulation elaboration`, such as `abstract_class_inst`, `local_from_outside`, and `enum_type_checking_inv` | Their errors are semantic. Upstream sv-tests already leaves `parsing` out of their type. |
+| 5 tests expected to fail and typed `elaboration`, such as `class_member_test_5` and `if_else_production_statements_0_fail` | Their errors are semantic. Upstream sv-tests already leaves `parsing` out of their type. |
+| `property_disable_iff_fail_test`, `property_local_var_fail_test`, `sequence_local_var_fail_test`, `tagged_union_member_access_inv` | These are typed `simulation` only, as above. |
+| `delay_control_sim`, `delay_control_two_blocks_sim`, `event_control_simulation`, `event_control_simulation_minimal` | These are expected to pass, and upstream types them without `parsing`. The `Slang` runner passes them. |
+| `ibex` (`ibex-sim`), `veer-eh1` (`veer-eh1-sim`), `veer-el2` (`veer-el2_sim`) | Their `compatible-runners` list leaves out `slang-parse`. The `Slang` runner passes them. |
+
+These tests pass only through a change to sv-tests, and slang is left unchanged on purpose:
+
+| Tests | Reason slang is not changed |
+| --- | --- |
+| `uvm_c_stimulus_bl_example`, `uvm_tb_build_ss_tb` | The code overrides a protected virtual method as public, which 8.20 forbids. slang still reports it, as a warning for the `uvm-examples` tag only, rather than accepting code the LRM forbids. |
+| `regress-vlg_br_gh1497a_iv`, `regress-vlg_br_gh1497b_iv` | The code is illegal in IEEE 1800-2017, which is slang's default edition. slang keeps rejecting it under 1800-2017, and sv-tests checks every test as 1800-2023. |
+| `uvm_c_stimulus_bl_example`, `uvm_register_mem_example`, `uvm_register_spi_bl_tb`, `uvm_tb_build_bl_tb` | Seven testbench tops include `` `timescale `` inside a module, which 1800-2023 22.7 forbids. A patch in sv-tests moves the include in front of the module rather than relaxing slang. |
+| `cva6_*` (4 tests), `RgGen`, `veer-el2` | The sv-tests generators are out of date with their pinned sources, and every tool fails these tests. Nothing in slang is wrong. |
+
+Upstream sv-tests run with upstream slang still has all 12 `Slang` failures and all 324 `Slang_parse` failures listed above. No pull requests were opened. Reaching 100% upstream would need the slang maintainers to merge this branch, the sv-tests maintainers to merge the fork's changes, and sv-tests to update its slang submodule.
+
 slang is a software library that provides various components for lexing, parsing, type checking, and elaborating SystemVerilog code. It comes with an executable tool that can compile and statically analyze any SystemVerilog project, but it is also intended to be usable as a front end for synthesis tools, simulators, linters, code editors, and refactoring tools.
 
 slang is the fastest and most compliant SystemVerilog frontend (according to the open source [chipsalliance test suite](https://github.com/chipsalliance/sv-tests)).
