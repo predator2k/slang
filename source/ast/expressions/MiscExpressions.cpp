@@ -1063,8 +1063,11 @@ Expression& AssertionInstanceExpression::fromLookup(const Symbol& symbol,
 
         // For argument expansions, continue the walk from the context where the actual
         // argument was written. If it was written outside of any instance then there
-        // is nothing further to check.
-        if (currInst->argExpansionLoc)
+        // is nothing further to check. Sequences are the exception: an instance of one
+        // named sequence that instantiates another within an actual argument is an edge
+        // between them, and any cycle of such edges and of instances within declarations
+        // is an error [16.8], so keep walking through the instance being expanded.
+        if (currInst->argExpansionLoc && symbol.kind != SymbolKind::Sequence)
             currInst = currInst->argDetails;
         else {
             SLANG_ASSERT(currInst->prevContext);

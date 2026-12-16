@@ -301,10 +301,14 @@ TEST_CASE("More complex sequence arg expansion") {
 module m;
     sequence s1;
         logic foo;
-        s2(s2(foo));
+        s2(s3(foo));
     endsequence
 
     sequence s2(a);
+        a;
+    endsequence
+
+    sequence s3(a);
         a;
     endsequence
 
@@ -682,7 +686,6 @@ module top(input logic clk, a, b, c, output logic y);
     let l(x) = x + 1;
     assign y = l(l(a));
 
-    c1: cover property (@(posedge clk) s(a, s(b, c).triggered));
     a1: assert property (@(posedge clk) p2(a, p2(b, c)));
     a2: assert property (@(posedge clk) not p1(a, p1(b, c)));
     a3: assert property (@(posedge clk) pq(a, pq(b, c)));
@@ -2812,6 +2815,39 @@ endmodule
     Compilation compilation;
     compilation.addSyntaxTree(tree);
     NO_COMPILATION_ERRORS;
+}
+
+TEST_CASE("Sequence instances within actual arguments form cyclic dependencies") {
+    // An instance of one named sequence that instantiates another within an actual
+    // argument is an edge between them, so these are cyclic dependencies [16.8].
+    auto tree = SyntaxTree::fromText(R"(
+module m(input logic clk, a, b, c);
+    sequence s(x, y);
+        x ##1 y;
+    endsequence
+
+    sequence s1(x);
+        a ##1 x;
+    endsequence
+
+    sequence s2;
+        b ##1 s1(c);
+    endsequence
+
+    c1: cover property (@(posedge clk) s(a, s(b, c).triggered));
+    c2: cover property (@(posedge clk) s(a, s(b, c)));
+    c3: cover property (@(posedge clk) s1(s2));
+endmodule
+)");
+
+    Compilation compilation;
+    compilation.addSyntaxTree(tree);
+
+    auto& diags = compilation.getAllDiagnostics();
+    REQUIRE(diags.size() == 3);
+    CHECK(diags[0].code == diag::RecursiveSequence);
+    CHECK(diags[1].code == diag::RecursiveSequence);
+    CHECK(diags[2].code == diag::RecursiveSequence);
 }
 
 TEST_CASE("Functions in concurrent assertions can't have side effects") {
