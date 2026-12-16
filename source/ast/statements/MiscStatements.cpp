@@ -247,11 +247,13 @@ static void checkDeferredAssertAction(const Statement& stmt, const ASTContext& c
     // The subroutine being called has some restrictions:
     // - No output or inout arguments
     // - If a system call, must be a task or void returning
-    // - Any ref arguments cannot reference automatic or dynamic variables
+    // - Any ref arguments cannot reference automatic or dynamic variables [16.4], where
+    //   elements of dynamically sized arrays count as dynamic [13.5.2]
     auto& call = stmt.as<ExpressionStatement>().expr.as<CallExpression>();
     AssertionExpr::checkAssertionCall(call, context, diag::DeferredAssertOutArg,
                                       diag::DeferredAssertAutoRefArg, diag::DeferredAssertNonVoid,
-                                      stmt.sourceRange, /* isInsideSequence */ false);
+                                      stmt.sourceRange, /* isInsideSequence */ false,
+                                      diag::DeferredAssertDynamicRefArg);
 }
 
 Statement& ImmediateAssertionStatement::fromSyntax(Compilation& compilation,

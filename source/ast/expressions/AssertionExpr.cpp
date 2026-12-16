@@ -346,10 +346,40 @@ AssertionExpr& AssertionExpr::badExpr(Compilation& compilation, const AssertionE
     return *compilation.emplace<InvalidAssertionExpr>(expr);
 }
 
+// Returns true if the expression selects from a dynamically sized array, which
+// gives it a dynamic lifetime like an automatic variable [13.5.2].
+static bool isDynamicArrayElement(const Expression& expr) {
+    auto curr = &expr;
+    while (true) {
+        switch (curr->kind) {
+            case ExpressionKind::ElementSelect: {
+                auto& value = curr->as<ElementSelectExpression>().value();
+                if (value.type->isDynamicallySizedArray())
+                    return true;
+                curr = &value;
+                break;
+            }
+            case ExpressionKind::RangeSelect: {
+                auto& value = curr->as<RangeSelectExpression>().value();
+                if (value.type->isDynamicallySizedArray())
+                    return true;
+                curr = &value;
+                break;
+            }
+            case ExpressionKind::MemberAccess:
+                curr = &curr->as<MemberAccessExpression>().value();
+                break;
+            default:
+                return false;
+        }
+    }
+}
+
 bool AssertionExpr::checkAssertionCall(const CallExpression& call, const ASTContext& context,
                                        DiagCode outArgCode, DiagCode refArgCode,
                                        DiagCode nonVoidCode, SourceRange range,
-                                       bool isInsideSequence) {
+                                       bool isInsideSequence,
+                                       std::optional<DiagCode> dynamicRefArgCode) {
     if (isInsideSequence || call.isSystemCall()) {
         if (call.getSubroutineKind() == SubroutineKind::Function && !call.type->isVoid() &&
             !call.type->isError()) {
@@ -391,6 +421,11 @@ bool AssertionExpr::checkAssertionCall(const CallExpression& call, const ASTCont
                 });
                 if (anyBad)
                     return false;
+
+                if (dynamicRefArgCode && isDynamicArrayElement(*args[index])) {
+                    context.addDiag(*dynamicRefArgCode, args[index]->sourceRange) << formal->name;
+                    return false;
+                }
             }
 
             index++;

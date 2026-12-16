@@ -2760,3 +2760,29 @@ endmodule
     CHECK(diags[2].code == diag::SeqNoMatch);
     CHECK(diags[3].code == diag::SeqNoMatch);
 }
+
+TEST_CASE("Deferred assertion actions can't pass dynamic array elements by reference") {
+    auto tree = SyntaxTree::fromText(R"(
+module m;
+    logic a;
+    int q[];
+    int qq[$];
+    int fixed[4];
+    task automatic t(ref int r);
+    endtask
+    always_comb begin
+        assert #0 (a) else t(q[0]);
+        assert #0 (a) else t(qq[1]);
+        assert #0 (a) else t(fixed[1]);
+    end
+endmodule
+)");
+
+    Compilation compilation;
+    compilation.addSyntaxTree(tree);
+
+    auto& diags = compilation.getAllDiagnostics();
+    REQUIRE(diags.size() == 2);
+    CHECK(diags[0].code == diag::DeferredAssertDynamicRefArg);
+    CHECK(diags[1].code == diag::DeferredAssertDynamicRefArg);
+}

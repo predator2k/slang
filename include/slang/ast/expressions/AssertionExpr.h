@@ -213,7 +213,8 @@ public:
 
     static bool checkAssertionCall(const CallExpression& call, const ASTContext& context,
                                    DiagCode outArgCode, DiagCode refArgCode, DiagCode nonVoidCode,
-                                   SourceRange range, bool isInsideSequence);
+                                   SourceRange range, bool isInsideSequence,
+                                   std::optional<DiagCode> dynamicRefArgCode = {});
 
     /// Checks an expression whose sampled value is used, such as a sampled value function
     /// argument or a disable condition. If @a futureGlobalCode is given, calls to global
