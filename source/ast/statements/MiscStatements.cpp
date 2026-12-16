@@ -395,9 +395,11 @@ Statement& ConcurrentAssertionStatement::fromSyntax(
     auto& prop = AssertionExpr::bind(*syntax.propertySpec, ctx);
     bool bad = prop.bad();
 
-    if (assertKind == AssertionKind::CoverSequence && !bad) {
+    if (assertKind == AssertionKind::CoverSequence && !bad &&
+        syntax.propertySpec->expr->kind == SyntaxKind::SimplePropertyExpr) {
         // Apart from an optional leading clocking event and disable iff,
         // the operand of cover sequence must be a sequence_expr [16.14.3].
+        // The parser reports property operators; this catches property instances.
         auto seq = &prop;
         while (true) {
             if (seq->kind == AssertionExprKind::Clocking)

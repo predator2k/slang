@@ -624,6 +624,14 @@ ConcurrentAssertionStatementSyntax& Parser::parseConcurrentAssertion(NamedLabelS
     auto closeParen = expect(TokenKind::CloseParenthesis);
     auto& action = parseActionBlock();
 
+    // The operand of cover sequence is a sequence_expr [A.2.10]. The parser rewrites
+    // every expression that can be a sequence to a simple property expression, so any
+    // other kind uses a property operator.
+    if (kind == SyntaxKind::CoverSequenceStatement &&
+        spec.expr->kind != SyntaxKind::SimplePropertyExpr) {
+        addDiag(diag::CoverSequenceProperty, spec.expr->sourceRange());
+    }
+
     // Cover statements only have a pass statement, and restrict statements have no
     // action block at all [A.2.10].
     if ((kind == SyntaxKind::CoverPropertyStatement ||

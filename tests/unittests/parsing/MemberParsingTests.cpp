@@ -2459,3 +2459,21 @@ endmodule
     CHECK(diagnostics[4].code == diag::UnboundedNotAllowed);
     CHECK(diagnostics[5].code == diag::UnboundedNotAllowed);
 }
+
+TEST_CASE("cover sequence with property operators is a syntax error") {
+    auto& text = R"(
+module m;
+    logic clk, rst, a, b;
+    cover sequence (@(posedge clk) a |-> b);
+    cover sequence (@(posedge clk) disable iff (rst) strong(a ##1 b));
+    cover sequence (@(posedge clk) (a ##1 b) and b);
+    cover sequence (@(negedge clk) a ##1 @(posedge clk) b);
+endmodule
+)";
+
+    parseCompilationUnit(text);
+
+    REQUIRE(diagnostics.size() == 2);
+    CHECK(diagnostics[0].code == diag::CoverSequenceProperty);
+    CHECK(diagnostics[1].code == diag::CoverSequenceProperty);
+}
