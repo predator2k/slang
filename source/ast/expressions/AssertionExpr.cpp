@@ -1106,9 +1106,8 @@ AssertionExpr& SequenceWithMatchExpr::fromSyntax(const ParenthesizedSequenceExpr
 
     std::optional<SequenceRepetition> repetition;
     if (syntax.repetition) {
+        // The parser reports go-to and non-consecutive repetition here.
         repetition.emplace(*syntax.repetition, context);
-        if (repetition->kind != SequenceRepetition::Consecutive)
-            context.addDiag(diag::SeqInstanceRepetition, syntax.repetition->sourceRange());
     }
 
     std::span<const Expression* const> matchItems;
@@ -1282,7 +1281,11 @@ AssertionExpr& BinaryAssertionExpr::fromSyntax(const BinarySequenceExprSyntax& s
             return simple.expr.kind != ExpressionKind::AssertionInstance;
         };
 
-        if (!check()) {
+        // The parser reports operands that aren't simple sequence expressions
+        // without repetition.
+        auto& leftSyntax = *syntax.left;
+        if (!check() && leftSyntax.kind == SyntaxKind::SimpleSequenceExpr &&
+            !leftSyntax.as<SimpleSequenceExprSyntax>().repetition) {
             context.addDiag(diag::ThroughoutLhsInvalid, syntax.left->sourceRange())
                 << syntax.op.range();
         }

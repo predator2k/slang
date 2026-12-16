@@ -2477,3 +2477,28 @@ endmodule
     CHECK(diagnostics[0].code == diag::CoverSequenceProperty);
     CHECK(diagnostics[1].code == diag::CoverSequenceProperty);
 }
+
+TEST_CASE("Sequence repetition and throughout operand syntax errors") {
+    auto& text = R"(
+module m;
+    logic clk, a, b, c, d;
+    int v;
+    cover property (@(posedge clk) (b ##1 c)[->2]);
+    cover property (@(posedge clk) (b ##1 c)[=2]);
+    cover property (@(posedge clk) (b, v = c)[->2]);
+    cover property (@(posedge clk) (b ##1 c)[*2] ##1 (b)[->2] ##1 b[=2]);
+    cover property (@(posedge clk) (a ##1 b) throughout (c ##2 d));
+    cover property (@(posedge clk) a[*2] throughout (c ##2 d));
+    cover property (@(posedge clk) (a && b) throughout (c ##2 d));
+endmodule
+)";
+
+    parseCompilationUnit(text);
+
+    REQUIRE(diagnostics.size() == 5);
+    CHECK(diagnostics[0].code == diag::SeqInstanceRepetition);
+    CHECK(diagnostics[1].code == diag::SeqInstanceRepetition);
+    CHECK(diagnostics[2].code == diag::SeqInstanceRepetition);
+    CHECK(diagnostics[3].code == diag::ThroughoutLhsInvalid);
+    CHECK(diagnostics[4].code == diag::ThroughoutLhsInvalid);
+}

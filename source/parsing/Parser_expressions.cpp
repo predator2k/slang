@@ -1691,7 +1691,14 @@ SequenceExprSyntax& Parser::parseParenthesizedSeqExpr(Token openParen, SequenceE
     Token closeParen;
     auto matchList = parseSequenceMatchList(closeParen);
 
+    // Only consecutive repetition can follow a parenthesized sequence [A.2.10]; go-to
+    // and non-consecutive repetition apply to Boolean expressions [16.9.2].
     auto repetition = parseSequenceRepetition();
+    if (repetition && (repetition->op.kind == TokenKind::MinusArrow ||
+                       repetition->op.kind == TokenKind::Equals)) {
+        addDiag(diag::SeqInstanceRepetition, repetition->sourceRange());
+    }
+
     return factory.parenthesizedSequenceExpr(openParen, expr, matchList, closeParen, repetition);
 }
 
@@ -1765,6 +1772,15 @@ SequenceExprSyntax& Parser::parseBinarySequenceExpr(SequenceExprSyntax* left, in
         // if we have a precedence tie, check associativity
         if (newPrecedence == precedence && !isRightAssociative(opKind))
             break;
+
+        // The left operand of throughout is an expression_or_dist [A.2.10]. A simple
+        // sequence expression without repetition may still name a sequence instance,
+        // which is checked once names are resolved.
+        if (opKind == SyntaxKind::ThroughoutSequenceExpr &&
+            (left->kind != SyntaxKind::SimpleSequenceExpr ||
+             left->as<SimpleSequenceExprSyntax>().repetition)) {
+            addDiag(diag::ThroughoutLhsInvalid, left->sourceRange()) << peek().range();
+        }
 
         // take the operator
         auto opToken = consume();
