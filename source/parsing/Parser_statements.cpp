@@ -573,6 +573,11 @@ StatementSyntax& Parser::parseAssertionStatement(NamedLabelSyntax* label, AttrLi
     auto& parenExpr = factory.parenthesizedExpression(openParen, expr,
                                                       expect(TokenKind::CloseParenthesis));
     auto& actionBlock = parseActionBlock();
+
+    // A cover statement only has a pass statement [A.6.10].
+    if (assertionKind == SyntaxKind::ImmediateCoverStatement && actionBlock.elseClause)
+        addDiag(diag::CoverStmtNoFail, actionBlock.elseClause->sourceRange());
+
     return factory.immediateAssertionStatement(assertionKind, label, attributes, keyword, deferred,
                                                parenExpr, actionBlock);
 }
@@ -618,6 +623,19 @@ ConcurrentAssertionStatementSyntax& Parser::parseConcurrentAssertion(NamedLabelS
     auto& spec = parsePropertySpec();
     auto closeParen = expect(TokenKind::CloseParenthesis);
     auto& action = parseActionBlock();
+
+    // Cover statements only have a pass statement, and restrict statements have no
+    // action block at all [A.2.10].
+    if ((kind == SyntaxKind::CoverPropertyStatement ||
+         kind == SyntaxKind::CoverSequenceStatement) &&
+        action.elseClause) {
+        addDiag(diag::CoverStmtNoFail, action.elseClause->sourceRange());
+    }
+    else if (kind == SyntaxKind::RestrictPropertyStatement &&
+             (action.elseClause ||
+              (action.statement && action.statement->kind != SyntaxKind::EmptyStatement))) {
+        addDiag(diag::RestrictStmtNoFail, action.sourceRange());
+    }
 
     return factory.concurrentAssertionStatement(kind, label, attributes, keyword,
                                                 propertyOrSequence, openParen, spec, closeParen,

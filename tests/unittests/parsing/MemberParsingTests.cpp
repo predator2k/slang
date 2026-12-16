@@ -2400,3 +2400,32 @@ endmodule
     CHECK(diagnostics[1].code == diag::DisallowedPortDefault);
     CHECK(diagnostics[2].code == diag::DisallowedPortDefault);
 }
+
+TEST_CASE("Assertion action blocks and immediate assertion items") {
+    auto& text = R"(
+module m;
+    logic clk, a;
+    assert (a);
+    assert #0 (a);
+    assert final (a);
+    initial begin
+        cover (a) $display("p"); else $display("f");
+        cover #0 (a) $display("p"); else $display("f");
+    end
+    cover property (@(posedge clk) a) $display("p"); else $display("f");
+    cover sequence (@(posedge clk) a) else $display("f");
+    restrict property (@(posedge clk) a) $display("p");
+    restrict property (@(posedge clk) a);
+endmodule
+)";
+
+    parseCompilationUnit(text);
+
+    REQUIRE(diagnostics.size() == 6);
+    CHECK(diagnostics[0].code == diag::ImmediateAssertNotInProc);
+    CHECK(diagnostics[1].code == diag::CoverStmtNoFail);
+    CHECK(diagnostics[2].code == diag::CoverStmtNoFail);
+    CHECK(diagnostics[3].code == diag::CoverStmtNoFail);
+    CHECK(diagnostics[4].code == diag::CoverStmtNoFail);
+    CHECK(diagnostics[5].code == diag::RestrictStmtNoFail);
+}

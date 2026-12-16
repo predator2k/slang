@@ -133,6 +133,15 @@ void Parser::checkBodyPortDeclarations(const ModuleHeaderSyntax& header,
     }
 }
 
+ImmediateAssertionMemberSyntax& Parser::parseImmediateAssertionMember(
+    AttrList attributes, ImmediateAssertionStatementSyntax& statement) {
+    // Outside procedural code only deferred immediate assertions are allowed
+    // (deferred_immediate_assertion_item) [A.1.4].
+    if (!statement.delay)
+        addDiag(diag::ImmediateAssertNotInProc, statement.sourceRange());
+    return factory.immediateAssertionMember(attributes, statement);
+}
+
 AnonymousProgramSyntax& Parser::parseAnonymousProgram(AttrList attributes) {
     auto& pp = getPP();
     pp.pushDesignElementStack();
@@ -276,7 +285,7 @@ MemberSyntax* Parser::parseMemberImpl(AttrList attributes, SyntaxKind parentKind
                         case SyntaxKind::ImmediateAssertStatement:
                         case SyntaxKind::ImmediateAssumeStatement:
                         case SyntaxKind::ImmediateCoverStatement:
-                            return &factory.immediateAssertionMember(
+                            return &parseImmediateAssertionMember(
                                 attributes, statement.as<ImmediateAssertionStatementSyntax>());
                         default:
                             return &factory.concurrentAssertionMember(
@@ -343,7 +352,7 @@ MemberSyntax* Parser::parseMemberImpl(AttrList attributes, SyntaxKind parentKind
                 case SyntaxKind::ImmediateAssertStatement:
                 case SyntaxKind::ImmediateAssumeStatement:
                 case SyntaxKind::ImmediateCoverStatement:
-                    return &factory.immediateAssertionMember(
+                    return &parseImmediateAssertionMember(
                         attributes, statement.as<ImmediateAssertionStatementSyntax>());
                 default:
                     return &factory.concurrentAssertionMember(

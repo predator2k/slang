@@ -270,7 +270,9 @@ Statement& ImmediateAssertionStatement::fromSyntax(Compilation& compilation,
         bool inRealProcBlock = proc && !proc->isFromAssertion;
         if (!context.scope->isProceduralContext() && !inRealProcBlock &&
             !context.flags.has(ASTFlags::ConcurrentAssertActionBlock)) {
-            context.addDiag(diag::ImmediateAssertNotInProc, syntax.sourceRange());
+            // The parser reports these when they are module items.
+            if (!syntax.parent || syntax.parent->kind != SyntaxKind::ImmediateAssertionMember)
+                context.addDiag(diag::ImmediateAssertNotInProc, syntax.sourceRange());
             return badStmt(compilation, nullptr);
         }
     }
@@ -300,7 +302,7 @@ Statement& ImmediateAssertionStatement::fromSyntax(Compilation& compilation,
     const bool isCover = assertKind == AssertionKind::CoverProperty ||
                          assertKind == AssertionKind::CoverSequence;
     if (isCover && ifFalse) {
-        context.addDiag(diag::CoverStmtNoFail, syntax.action->elseClause->sourceRange());
+        // The parser reports this.
         bad = true;
     }
 
@@ -425,12 +427,12 @@ Statement& ConcurrentAssertionStatement::fromSyntax(
     const bool isCover = assertKind == AssertionKind::CoverProperty ||
                          assertKind == AssertionKind::CoverSequence;
     if (isCover && ifFalse) {
-        ctx.addDiag(diag::CoverStmtNoFail, syntax.action->elseClause->sourceRange());
+        // The parser reports this.
         bad = true;
     }
     else if (assertKind == AssertionKind::Restrict &&
              (ifFalse || (ifTrue && ifTrue->kind != StatementKind::Empty))) {
-        ctx.addDiag(diag::RestrictStmtNoFail, syntax.action->sourceRange());
+        // The parser reports this.
         bad = true;
     }
 
