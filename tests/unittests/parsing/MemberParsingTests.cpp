@@ -2429,3 +2429,33 @@ endmodule
     CHECK(diagnostics[4].code == diag::CoverStmtNoFail);
     CHECK(diagnostics[5].code == diag::RestrictStmtNoFail);
 }
+
+TEST_CASE("Assertion argument, formal type, and range syntax errors") {
+    auto& text = R"(
+module m;
+    logic clk, a, b;
+    sequence s1(property p);
+        a;
+    endsequence
+    let l1(sequence q) = 1;
+    sequence s2(x, y);
+        x ##1 y;
+    endsequence
+    initial $display(.a(1), 2);
+    cover property (@(posedge clk) s2(.x(a), b));
+    cover property (@(posedge clk) a ##[$:3] b);
+    cover property (@(posedge clk) a ##[1:$] b);
+    cover property (@(posedge clk) a[*$] ##1 b);
+endmodule
+)";
+
+    parseCompilationUnit(text);
+
+    REQUIRE(diagnostics.size() == 6);
+    CHECK(diagnostics[0].code == diag::PropertyPortInSeq);
+    CHECK(diagnostics[1].code == diag::PropertyPortInLet);
+    CHECK(diagnostics[2].code == diag::MixingOrderedAndNamedArgs);
+    CHECK(diagnostics[3].code == diag::MixingOrderedAndNamedArgs);
+    CHECK(diagnostics[4].code == diag::UnboundedNotAllowed);
+    CHECK(diagnostics[5].code == diag::UnboundedNotAllowed);
+}

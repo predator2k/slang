@@ -2622,6 +2622,16 @@ AssertionItemPortSyntax& Parser::parseAssertionItemPort(SyntaxKind parentKind) {
             break;
     }
 
+    // A sequence_formal_type is not property, and a let_formal_type is neither
+    // sequence nor property [A.2.10, A.2.12].
+    if (type->kind == SyntaxKind::PropertyType && parentKind == SyntaxKind::SequenceDeclaration) {
+        addDiag(diag::PropertyPortInSeq, type->sourceRange());
+    }
+    else if ((type->kind == SyntaxKind::PropertyType || type->kind == SyntaxKind::SequenceType) &&
+             parentKind == SyntaxKind::LetDeclaration) {
+        addDiag(diag::PropertyPortInLet, type->sourceRange()) << type->getFirstToken().valueText();
+    }
+
     auto name = expect(TokenKind::Identifier);
     auto dimensions = parseDimensionList();
 

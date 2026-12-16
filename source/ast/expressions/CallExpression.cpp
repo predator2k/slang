@@ -193,11 +193,10 @@ bool Expression::collectArgs(const ASTContext& context, const ArgumentListSyntax
             }
         }
         else {
-            // Once a named argument has been seen, no more ordered arguments are allowed.
-            if (!namedArgs.empty()) {
-                context.addDiag(diag::MixingOrderedAndNamedArgs, arg->getFirstToken().location());
+            // Once a named argument has been seen, no more ordered arguments are allowed;
+            // the parser reports this.
+            if (!namedArgs.empty())
                 return false;
-            }
 
             if (arg->kind == SyntaxKind::EmptyArgument)
                 orderedArgs.push_back(arg);

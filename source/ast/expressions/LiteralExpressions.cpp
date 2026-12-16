@@ -13,6 +13,7 @@
 #include "slang/ast/TypeProvider.h"
 #include "slang/ast/types/Type.h"
 #include "slang/diagnostics/ExpressionsDiags.h"
+#include "slang/diagnostics/ParserDiags.h"
 #include "slang/diagnostics/TypesDiags.h"
 #include "slang/syntax/AllSyntax.h"
 

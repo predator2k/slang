@@ -275,6 +275,7 @@ private:
     syntax::VariableDimensionSyntax* parseDimension();
     syntax::SyntaxList<syntax::VariableDimensionSyntax> parseDimensionList();
     void checkPackedDimensions(syntax::SyntaxList<syntax::VariableDimensionSyntax> dims);
+    void checkSequenceRangeBounds(const syntax::SelectorSyntax& selector);
     void checkGateTerminals(Token gateType, const syntax::HierarchicalInstanceSyntax& instance);
     syntax::ImmediateAssertionMemberSyntax& parseImmediateAssertionMember(
         AttrList attributes, syntax::ImmediateAssertionStatementSyntax& statement);

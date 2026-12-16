@@ -1107,6 +1107,17 @@ ArgumentListSyntax& Parser::parseArgumentList() {
         closeParen, RequireItems::False, diag::ExpectedArgument,
         [this] { return &parseArgument(); }, AllowEmpty::True);
 
+    // Ordered arguments, including empty ones, come before named arguments [A.8.2].
+    bool anyNamed = false;
+    for (auto arg : list) {
+        if (arg->kind == SyntaxKind::NamedArgument)
+            anyNamed = true;
+        else if (anyNamed) {
+            addDiag(diag::MixingOrderedAndNamedArgs, arg->getFirstToken().location());
+            break;
+        }
+    }
+
     return factory.argumentList(openParen, list, closeParen);
 }
 
@@ -1499,10 +1510,27 @@ bool Parser::isConditionalExpression() {
     }
 }
 
+void Parser::checkSequenceRangeBounds(const SelectorSyntax& selector) {
+    // The terminal $ is only allowed as the upper bound of a range [A.2.10], and
+    // otherwise only in a queue select [A.8.4].
+    const ExpressionSyntax* bound = nullptr;
+    if (selector.kind == SyntaxKind::BitSelect)
+        bound = selector.as<BitSelectSyntax>().expr;
+    else if (selector.kind == SyntaxKind::SimpleRangeSelect)
+        bound = selector.as<RangeSelectSyntax>().left;
+
+    if (bound && bound->kind == SyntaxKind::WildcardLiteralExpression)
+        addDiag(diag::UnboundedNotAllowed, bound->sourceRange());
+}
+
 SelectorSyntax* Parser::parseSequenceRange() {
     auto result = parseElementSelector();
     if (!result) {
         addDiag(diag::ExpectedExpression, peek().location());
+    }
+    else if (result->kind == SyntaxKind::BitSelect ||
+             result->kind == SyntaxKind::SimpleRangeSelect) {
+        checkSequenceRangeBounds(*result);
     }
     else if (result->kind == SyntaxKind::AscendingRangeSelect ||
              result->kind == SyntaxKind::DescendingRangeSelect) {
@@ -1620,6 +1648,10 @@ SequenceRepetitionSyntax* Parser::parseSequenceRepetition() {
     if (!selector) {
         if (op.kind == TokenKind::Equals || op.kind == TokenKind::MinusArrow)
             addDiag(diag::ExpectedExpression, peek().location());
+    }
+    else if (op.kind != TokenKind::Plus && (selector->kind == SyntaxKind::BitSelect ||
+                                            selector->kind == SyntaxKind::SimpleRangeSelect)) {
+        checkSequenceRangeBounds(*selector);
     }
     else if (op.kind == TokenKind::Plus) {
         addDiag(diag::InvalidRepeatRange, selector->sourceRange());

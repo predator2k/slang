@@ -19,6 +19,7 @@
 #include "slang/ast/expressions/OperatorExpressions.h"
 #include "slang/ast/symbols/VariableSymbols.h"
 #include "slang/ast/types/Type.h"
+#include "slang/diagnostics/ParserDiags.h"
 #include "slang/diagnostics/StatementsDiags.h"
 #include "slang/diagnostics/SysFuncsDiags.h"
 #include "slang/numeric/MathUtils.h"
@@ -535,7 +536,12 @@ static std::optional<int32_t> evalDelayOrRepetition(const ExpressionSyntax& synt
 SequenceRange SequenceRange::fromSyntax(const SelectorSyntax& syntax, const ASTContext& context,
                                         bool allowUnbounded, bool isCycleDelay) {
     if (syntax.kind == SyntaxKind::BitSelect) {
-        auto val = evalDelayOrRepetition(*syntax.as<BitSelectSyntax>().expr, context, isCycleDelay);
+        // The parser reports a $ that stands for the whole value.
+        auto& valSyntax = *syntax.as<BitSelectSyntax>().expr;
+        if (valSyntax.kind == SyntaxKind::WildcardLiteralExpression)
+            return {};
+
+        auto val = evalDelayOrRepetition(valSyntax, context, isCycleDelay);
 
         SequenceRange range;
         if (context.requirePositive(val, syntax.sourceRange()))
@@ -552,9 +558,13 @@ SequenceRange SequenceRange::fromSyntax(const SelectorSyntax& syntax, const ASTC
 SequenceRange SequenceRange::fromSyntax(const RangeSelectSyntax& syntax, const ASTContext& context,
                                         bool allowUnbounded, bool isCycleDelay) {
     SequenceRange range;
-    auto l = evalDelayOrRepetition(*syntax.left, context, isCycleDelay);
-    if (context.requirePositive(l, syntax.left->sourceRange()))
-        range.min = uint32_t(*l);
+    std::optional<int32_t> l;
+    if (syntax.left->kind != SyntaxKind::WildcardLiteralExpression) {
+        // The parser reports a $ lower bound.
+        l = evalDelayOrRepetition(*syntax.left, context, isCycleDelay);
+        if (context.requirePositive(l, syntax.left->sourceRange()))
+            range.min = uint32_t(*l);
+    }
 
     // The rhs can be an unbounded '$' so we need extra AST flags.
     bitmask<ASTFlags> flags = ASTFlags::AssertionExpr | ASTFlags::AssertionDelayOrRepetition;

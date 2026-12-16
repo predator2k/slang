@@ -1845,18 +1845,8 @@ void AssertionPortSymbol::buildPorts(Scope& scope, const AssertionItemPortListSy
             port->declaredType.setTypeSyntax(*item->type);
             lastType = item->type;
 
-            // Ports of type 'property' are not allowed in sequences,
-            // and let declarations cannot have ports of type 'sequence' or 'property'.
-            auto itemKind = item->type->kind;
-            if (itemKind == SyntaxKind::PropertyType && parentKind == SymbolKind::Sequence) {
-                scope.addDiag(diag::PropertyPortInSeq, item->type->sourceRange());
-            }
-            else if ((itemKind == SyntaxKind::PropertyType ||
-                      itemKind == SyntaxKind::SequenceType) &&
-                     parentKind == SymbolKind::LetDecl) {
-                scope.addDiag(diag::PropertyPortInLet, item->type->sourceRange())
-                    << item->type->getFirstToken().valueText();
-            }
+            // The parser reports ports of type 'property' in sequences, and ports of
+            // type 'sequence' or 'property' in let declarations.
         }
 
         lastDir = port->direction;
