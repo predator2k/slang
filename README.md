@@ -5,6 +5,43 @@ slang - SystemVerilog Language Services
 [![PyPI](https://img.shields.io/pypi/v/pyslang.svg)](https://pypi.org/project/pyslang/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/MikePopoloski/slang/blob/master/LICENSE)
 
+## sv-tests failures
+
+Upstream [sv-tests](https://github.com/chipsalliance/sv-tests) (`ba02493`) run with upstream slang `master` (`f55361189`) has these failures:
+* The `Slang` runner fails 12 of 5107 tests.
+* The `Slang_parse` runner (`--parse-only`) fails 324 of 5043 tests.
+
+The sv-tests dashboard pins an older slang (`c772bfe`), which also fails `regress-sv_br1003a_iv` through `regress-sv_br1003d_iv`. slang `master` passes those four.
+
+This branch (`sv-tests-conformance`) together with [predator2k/sv-tests](https://github.com/predator2k/sv-tests/tree/slang-conformance) (branch `slang-conformance`, which pins this branch as its slang submodule) passes every test that the two runners run: `Slang` 5107/5107 and `Slang_parse` 4748/4748. Neither upstream slang nor upstream sv-tests contains these changes.
+
+### `Slang` runner failures
+
+| Tests | Cause | Fixed in |
+| --- | --- | --- |
+| `cva6_cv32a6_imac_sv32`, `cva6_cv64a6_imafdc_sv39`, `cva6_cv64a6_imafdc_sv39_hpdcache`, `cva6_cv64a6_imafdch_sv39` | The generator uses CVA6 configuration names that the pinned CVA6 has dropped, elaborates `cva6` with its empty default configuration, and skips the HPDcache patch that CVA6 applies. Every tool fails these tests. | sv-tests generator |
+| `RgGen` | The wrapper connects ports that rggen-sample renamed from `*_unmasked` to `*_masked`. | sv-tests generator |
+| `veer-el2` (`veer-el2_sim`) | The generator leaves `design/lib` off the include path and compiles the testbench that is only for triple modular redundancy builds. | sv-tests generator |
+| `regress-vlg_br_gh1497a_iv`, `regress-vlg_br_gh1497b_iv` | `(posedge clk => q)` has no data source, which IEEE 1800-2017 forbids (A.7.4) and 1800-2023 allows (A.7.2). slang rejected it under both editions. | slang accepts it under `--std=1800-2023`, and the sv-tests runner checks every test as 1800-2023 |
+| `regress-vlg_fscanf_u_warn_iv`, `regress-vlg_fscanf_z_warn_iv` | slang reported excess `$fscanf` arguments as an error, but 21.3.4.3 says they are ignored. | slang, which now reports them with the `-Wscanf-too-many-args` warning |
+| `uvm_c_stimulus_bl_example`, `uvm_tb_build_ss_tb` | The examples override the protected `uvm_reg::sample` with a public method, which 8.20 forbids, so slang is correct. | sv-tests runner, which reports it as a warning for the `uvm-examples` tag |
+
+### `Slang_parse` runner failures
+
+All 324 failures are tests expected to fail that `--parse-only` accepted:
+* 295 ivtest tests have semantic errors, such as redefinitions, type mismatches, and unresolved names, which no parser can find. The sv-tests fork checks them by elaboration only, and the `Slang` runner rejects all of them.
+* 3 tests fail for causes listed above: `regress-vlg_br_gh1497a_iv`, `regress-vlg_br_gh1497b_iv`, and `veer-el2` (`veer-el2_synth`).
+* 26 tests have syntax errors that slang reported only during elaboration. slang now reports them while parsing.
+
+| Rule (IEEE 1800 Annex A) | Tests |
+| --- | --- |
+| A packed dimension is a range, an integer atom type takes no packed dimension, an enum base takes one packed dimension, and an enum range is literal (A.2.2.1, A.2.5) | `regress-sv_br_gh1140c_iv`, `regress-sv_br_ml20181012a_iv`, `regress-sv_br_ml20181012b_iv`, `regress-sv_br_ml20181012c_iv`, `regress-sv_enum_base_fail_range3_iv`, `regress-sv_enum_dims_invalid_iv`, `regress-sv_packed_dims_invalid_class_iv`, `regress-sv_packed_dims_invalid_module_iv`, `regress-sv_pr3366217d_iv`, `errors_syntax_err01`, `errors_syntax_err02`, `errors_syntax_err03`, `errors_syntax_err04`, `errors_syntax_err10` |
+| Gate terminals and port connections (A.3.1, A.4.1.1) | `regress-vlg_pr1763333_iv`, `regress-vlg_pr2051975_iv`, `regress-vlg_pr2395378a_iv`, `regress-vlg_pr2395378b_iv`, `regress-vlg_pr2395378c_iv` |
+| Port declarations and port initializers (A.1.2, A.1.3) | `regress-sv_sv_var_module_inout2_iv`, `regress-vlg_module_port_range_mismatch_iv`, `regress-vlg_module_inout_port_list_def_iv`, `errors_syntax_err05` |
+| An assignment inside an expression needs parentheses (A.8.3) | `assign_in_expr_inv` |
+| Only a function call can be void cast (A.6.9) | `regress-sv_sv_void_cast_fail3_iv` |
+| A parameter outside a parameter port list needs a value (A.2.4) | `regress-sv_parameter_no_default_fail2_iv` |
+
 slang is a software library that provides various components for lexing, parsing, type checking, and elaborating SystemVerilog code. It comes with an executable tool that can compile and statically analyze any SystemVerilog project, but it is also intended to be usable as a front end for synthesis tools, simulators, linters, code editors, and refactoring tools.
 
 slang is the fastest and most compliant SystemVerilog frontend (according to the open source [chipsalliance test suite](https://github.com/chipsalliance/sv-tests)).
