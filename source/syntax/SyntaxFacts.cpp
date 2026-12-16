@@ -1462,7 +1462,6 @@ bool SyntaxFacts::isAllowedInChecker(SyntaxKind kind) {
         case SyntaxKind::GenerateBlock:
         case SyntaxKind::GenerateRegion:
         case SyntaxKind::ElabSystemTask:
-        case SyntaxKind::ParameterDeclarationStatement:
         case SyntaxKind::CovergroupDeclaration:
         case SyntaxKind::EmptyMember:
         case SyntaxKind::PropertyDeclaration:

@@ -64,12 +64,10 @@ void VariableSymbol::fromSyntax(Compilation& compilation, const DataDeclarationS
                 lifetime = VariableLifetime::Static;
                 break;
             case TokenKind::AutomaticKeyword:
-                // Automatic lifetimes are only allowed in procedural contexts.
-                lifetime = VariableLifetime::Automatic;
-                if (!inProceduralContext) {
-                    scope.addDiag(diag::AutomaticNotAllowed, mod.range());
-                    lifetime = VariableLifetime::Static;
-                }
+                // Automatic lifetimes are only allowed in procedural contexts;
+                // the parser reports them elsewhere.
+                lifetime = inProceduralContext ? VariableLifetime::Automatic
+                                               : VariableLifetime::Static;
                 break;
             default:
                 SLANG_UNREACHABLE;

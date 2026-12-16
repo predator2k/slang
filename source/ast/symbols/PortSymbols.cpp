@@ -2077,11 +2077,8 @@ PortConnection::ConnMap::ConnMap(
                 wildcardAttrs = AttributeSymbol::fromSyntax(conn->attributes, scope,
                                                             lookupLocation);
             }
-            else {
-                auto& diag = scope.addDiag(diag::DuplicateWildcardPortConnection,
-                                           conn->sourceRange());
-                diag.addNote(diag::NotePreviousUsage, wildcardRange);
-            }
+
+            // The parser reports duplicate wildcard connections.
         }
         else {
             auto& npc = conn->as<NamedPortConnectionSyntax>();

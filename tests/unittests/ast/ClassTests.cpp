@@ -5738,15 +5738,10 @@ interface i;
     localparam type T = int, U = enum { I1 = $bits(T) };
 endinterface
 
-checker ck;
-    localparam type T = int, U = enum { K1 = $bits(T) };
-endchecker
-
 module top;
     m m1();
     m #(.T(longint)) m2();
     i i1();
-    ck ck1();
 
     if (int'(c#()::B) != 32) $error("c B");
     if (int'(c#(.T(longint))::B) != 64) $error("c B override");

@@ -3110,9 +3110,19 @@ HierarchicalInstanceSyntax& Parser::parseHierarchicalInstance() {
         closeParen, RequireItems::False, diag::ExpectedPortConnection,
         [this] { return &parsePortConnection(); }, AllowEmpty::True);
 
-    // Port connections are either all ordered or all named [A.4.1.1].
+    // Port connections are either all ordered or all named, and the .* token pair
+    // appears at most once [A.4.1.1].
     std::optional<bool> usingOrdered;
+    const PortConnectionSyntax* wildcard = nullptr;
     for (auto conn : items) {
+        if (conn->kind == SyntaxKind::WildcardPortConnection) {
+            if (wildcard) {
+                auto& diag = addDiag(diag::DuplicateWildcardPortConnection, conn->sourceRange());
+                diag.addNote(diag::NotePreviousUsage, wildcard->sourceRange());
+            }
+            wildcard = conn;
+        }
+
         bool isOrdered = conn->kind == SyntaxKind::OrderedPortConnection ||
                          conn->kind == SyntaxKind::EmptyPortConnection;
         if (!usingOrdered) {
@@ -4236,6 +4246,35 @@ void Parser::checkMemberAllowed(const SyntaxNode& member, SyntaxKind parentKind)
     if (member.kind == SyntaxKind::EmptyMember) {
         if (member.as<EmptyMemberSyntax>().semi.isMissing())
             return;
+    }
+
+    // A data_declaration that is not within a procedural context can't use the
+    // automatic keyword [A.2.1.3]. Members of generate blocks are checked against
+    // their parent definition kind below.
+    switch (parentKind) {
+        case SyntaxKind::CompilationUnit:
+        case SyntaxKind::ModuleDeclaration:
+        case SyntaxKind::InterfaceDeclaration:
+        case SyntaxKind::ProgramDeclaration:
+        case SyntaxKind::AnonymousProgram:
+        case SyntaxKind::PackageDeclaration:
+        case SyntaxKind::CheckerDeclaration: {
+            const DataDeclarationSyntax* data = nullptr;
+            if (member.kind == SyntaxKind::DataDeclaration)
+                data = &member.as<DataDeclarationSyntax>();
+            else if (member.kind == SyntaxKind::CheckerDataDeclaration)
+                data = member.as<CheckerDataDeclarationSyntax>().data;
+
+            if (data) {
+                for (auto mod : data->modifiers) {
+                    if (mod.kind == TokenKind::AutomaticKeyword)
+                        addDiag(diag::AutomaticNotAllowed, mod.range());
+                }
+            }
+            break;
+        }
+        default:
+            break;
     }
 
     auto error = [&](DiagCode code) { addDiag(code, member.sourceRange()); };

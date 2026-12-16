@@ -413,10 +413,11 @@ endmodule
 
     parseCompilationUnit(text);
 
-    REQUIRE(diagnostics.size() == 3);
+    REQUIRE(diagnostics.size() == 4);
     CHECK(diagnostics[0].code == diag::DuplicateDeclModifier);
     CHECK(diagnostics[1].code == diag::DeclModifierConflict);
-    CHECK(diagnostics[2].code == diag::DeclModifierOrdering);
+    CHECK(diagnostics[2].code == diag::AutomaticNotAllowed);
+    CHECK(diagnostics[3].code == diag::DeclModifierOrdering);
 }
 
 TEST_CASE("Type operator data decl without var -- error") {
@@ -2501,4 +2502,30 @@ endmodule
     CHECK(diagnostics[2].code == diag::SeqInstanceRepetition);
     CHECK(diagnostics[3].code == diag::ThroughoutLhsInvalid);
     CHECK(diagnostics[4].code == diag::ThroughoutLhsInvalid);
+}
+
+TEST_CASE("Checker body and port connection syntax errors") {
+    auto& text = R"(
+module m;
+    checker c(logic x, event e);
+        localparam int DEPTH = 2;
+        automatic bit v;
+        if (1) begin : g
+            localparam int W = 1;
+        end
+        a1: assert property (@e x);
+    endchecker
+    automatic int i;
+    c u1(.*, .*);
+endmodule
+)";
+
+    parseCompilationUnit(text);
+
+    REQUIRE(diagnostics.size() == 5);
+    CHECK(diagnostics[0].code == diag::NotAllowedInChecker);
+    CHECK(diagnostics[1].code == diag::AutomaticNotAllowed);
+    CHECK(diagnostics[2].code == diag::NotAllowedInChecker);
+    CHECK(diagnostics[3].code == diag::AutomaticNotAllowed);
+    CHECK(diagnostics[4].code == diag::DuplicateWildcardPortConnection);
 }
