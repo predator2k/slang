@@ -1778,6 +1778,23 @@ void AssertionPortSymbol::buildPorts(Scope& scope, const AssertionItemPortListSy
     const DataTypeSyntax* lastType = nullptr;
     std::optional<ArgumentDirection> lastDir;
 
+    // A typed formal of a sequence or property is either sequence, property, event,
+    // untyped, or one of the types allowed in assertion expressions [16.8.1, 16.12.18].
+    auto requiresSequenceType = [&](const DataTypeSyntax& type) {
+        if (parentKind != SymbolKind::Sequence && parentKind != SymbolKind::Property)
+            return false;
+
+        switch (type.kind) {
+            case SyntaxKind::SequenceType:
+            case SyntaxKind::PropertyType:
+            case SyntaxKind::EventType:
+            case SyntaxKind::Untyped:
+                return false;
+            default:
+                return true;
+        }
+    };
+
     for (auto item : syntax.ports) {
         scope.addEnumMembers(*item);
 
@@ -1806,8 +1823,11 @@ void AssertionPortSymbol::buildPorts(Scope& scope, const AssertionItemPortListSy
             port->declaredType.addFlags(DeclaredTypeFlags::RequireSequenceType);
 
         if (isEmptyType(*item->type)) {
-            if (lastType)
+            if (lastType) {
+                if (!port->direction && requiresSequenceType(*lastType))
+                    port->declaredType.addFlags(DeclaredTypeFlags::RequireSequenceType);
                 port->declaredType.setTypeSyntax(*lastType);
+            }
             else {
                 port->declaredType.setType(untyped);
                 if (!item->dimensions.empty()) {
@@ -1820,6 +1840,8 @@ void AssertionPortSymbol::buildPorts(Scope& scope, const AssertionItemPortListSy
             }
         }
         else {
+            if (!port->direction && requiresSequenceType(*item->type))
+                port->declaredType.addFlags(DeclaredTypeFlags::RequireSequenceType);
             port->declaredType.setTypeSyntax(*item->type);
             lastType = item->type;
 

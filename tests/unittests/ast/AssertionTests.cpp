@@ -2713,3 +2713,28 @@ endmodule
     CHECK(diags[1].code == diag::MatchItemNonConstSelect);
     CHECK(diags[2].code == diag::MatchItemNonConstSelect);
 }
+
+TEST_CASE("Typed formals of sequences and properties are limited to assertion types") {
+    auto tree = SyntaxTree::fromText(R"(
+class C; endclass
+module m;
+    logic clk, a;
+    sequence s1(chandle h, int i, real r, string str, event e, untyped u);
+        @(posedge clk) a;
+    endsequence
+    property p1(chandle h, C c, sequence s, property p, bit [3:0] b);
+        @(posedge clk) a;
+    endproperty
+endmodule
+)");
+
+    Compilation compilation;
+    compilation.addSyntaxTree(tree);
+
+    // Class types are bit-stream types [6.24.3], so they are cast compatible
+    // with integral types; chandle is not.
+    auto& diags = compilation.getAllDiagnostics();
+    REQUIRE(diags.size() == 2);
+    CHECK(diags[0].code == diag::AssertionExprType);
+    CHECK(diags[1].code == diag::AssertionExprType);
+}
