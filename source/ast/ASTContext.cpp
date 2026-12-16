@@ -395,9 +395,9 @@ EvaluatedDimension ASTContext::evalDimension(const VariableDimensionSyntax& synt
 
     // The parser reports packed dimensions in a data type that are not a range,
     // other than the unsized dimensions of DPI import arguments.
-    if (isPacked && (syntax.specifier ? syntax.specifier->kind !=
-                                            SyntaxKind::RangeDimensionSpecifier
-                                      : !flags.has(ASTFlags::DPIArg))) {
+    if (isPacked &&
+        (syntax.specifier ? syntax.specifier->kind != SyntaxKind::RangeDimensionSpecifier
+                          : !flags.has(ASTFlags::DPIArg))) {
         result.kind = DimensionKind::Unknown;
         return result;
     }
