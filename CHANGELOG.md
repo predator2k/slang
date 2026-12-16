@@ -101,6 +101,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 * Added a `lint_waive` comment directive, which waives a list of warnings for a single line. See the [user manual](https://sv-lang.com/user-manual.html) for details
 * Added new options:
   * `--relax-array-state-conversions` allows assignments between unpacked arrays whose element types differ only in four-statedness (included in the vcs and all compat modes)
+  * `--allow-recursive-sequence-args` allows a named sequence to be instantiated within an actual argument of an instance that depends on it, such as `s(a, s(b, c))`, which LRM 16.8 makes a cyclic dependency (included in the vcs and all compat modes)
   * `--allow-directive-space` allows whitespace between the grave character and a directive or macro name (included in all compat modes)
   * `--allow-bare-cr` keeps a carriage return that isn't followed by a newline from ending a line comment or string literal
   * `--allow-multi-driven-dynamically-sized-arrays` suppresses multiple driver errors for dynamic arrays, associative arrays, and queues (thanks to @hankhsu1996)

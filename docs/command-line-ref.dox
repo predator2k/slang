@@ -786,6 +786,17 @@ endmodule
 
 This option is enabled automatically when `--compat=vcs` or `--compat=all` is used.
 
+`--allow-recursive-sequence-args`
+
+Allow a named sequence to be instantiated within an actual argument of an instance that
+depends on it, such as `s(a, s(b, c))` or `s1(s2)` where `s2` instantiates `s1`. The LRM
+(16.8) makes an instance of one named sequence within an actual argument of another an edge
+of the sequence dependency graph and any cycle in that graph an error, but some tools allow
+this anyway because the expansion terminates. Recursion through sequence declarations
+remains an error.
+
+This option is enabled automatically when `--compat=vcs` or `--compat=all` is used.
+
 `--cmd-ignore <vendor_cmd>,<N>`
 
 Define rule to ignore vendor command &lt;vendor_cmd> with its following &lt;N> parameters.

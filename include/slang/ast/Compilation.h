@@ -160,8 +160,14 @@ enum class SLANG_EXPORT CompilationFlags {
     /// Allow assignments between unpacked arrays whose element types are
     /// equivalent except for four-statedness, converting each element.
     RelaxArrayStateConversions = 1 << 22,
+
+    /// Allow a named sequence to be instantiated within an actual argument of an
+    /// instance that depends on it, such as s(a, s(b, c)). The LRM makes the
+    /// instantiation an edge of the sequence dependency graph and any cycle an
+    /// error, but some tools allow this anyway.
+    AllowRecursiveSequenceArgs = 1 << 23,
 };
-SLANG_BITMASK(CompilationFlags, RelaxArrayStateConversions)
+SLANG_BITMASK(CompilationFlags, AllowRecursiveSequenceArgs)
 
 /// Contains various options that can control compilation behavior.
 struct SLANG_EXPORT CompilationOptions {

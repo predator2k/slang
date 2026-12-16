@@ -2845,9 +2845,18 @@ endmodule
 
     auto& diags = compilation.getAllDiagnostics();
     REQUIRE(diags.size() == 3);
-    CHECK(diags[0].code == diag::RecursiveSequence);
-    CHECK(diags[1].code == diag::RecursiveSequence);
-    CHECK(diags[2].code == diag::RecursiveSequence);
+    CHECK(diags[0].code == diag::RecursiveSequenceArg);
+    CHECK(diags[1].code == diag::RecursiveSequenceArg);
+    CHECK(diags[2].code == diag::RecursiveSequenceArg);
+
+    // Tools that treat these as legal can be matched with a compatibility option.
+    CompilationOptions options;
+    options.flags |= CompilationFlags::AllowRecursiveSequenceArgs;
+    Bag bag(options);
+
+    Compilation compilation2(bag);
+    compilation2.addSyntaxTree(tree);
+    CHECK(compilation2.getAllDiagnostics().empty());
 }
 
 TEST_CASE("Functions in concurrent assertions can't have side effects") {

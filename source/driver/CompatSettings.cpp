@@ -38,7 +38,8 @@ using namespace analysis;
     CompilationFlags::AllowLibModuleRedefinition, \
     CompilationFlags::AllowCrossAutoBinMax, \
     CompilationFlags::InferInputPortsAsVars, \
-    CompilationFlags::RelaxArrayStateConversions
+    CompilationFlags::RelaxArrayStateConversions, \
+    CompilationFlags::AllowRecursiveSequenceArgs
 
 static constexpr CompilationFlags vcsCompFlags[] = {VCS_COMP_FLAGS};
 static constexpr CompilationFlags allCompFlags[] = {

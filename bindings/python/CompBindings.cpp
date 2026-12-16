@@ -186,7 +186,8 @@ void registerCompilation(nb::module_& m, nb::module_& ast, nb::module_& driver) 
         .value("AllowInvalidTop", CompilationFlags::AllowInvalidTop)
         .value("IgnoreUnusedCode", CompilationFlags::IgnoreUnusedCode)
         .value("ElaborateUninstantiated", CompilationFlags::ElaborateUninstantiated)
-        .value("RelaxArrayStateConversions", CompilationFlags::RelaxArrayStateConversions);
+        .value("RelaxArrayStateConversions", CompilationFlags::RelaxArrayStateConversions)
+        .value("AllowRecursiveSequenceArgs", CompilationFlags::AllowRecursiveSequenceArgs);
 
     nb::class_<CompilationOptions>(ast, "CompilationOptions")
         .def(nb::init<>())

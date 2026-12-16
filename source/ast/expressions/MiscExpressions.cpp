@@ -1064,15 +1064,28 @@ Expression& AssertionInstanceExpression::fromLookup(const Symbol& symbol,
 
         // For argument expansions, continue the walk from the context where the actual
         // argument was written. If it was written outside of any instance then there
-        // is nothing further to check. Sequences are the exception: an instance of one
-        // named sequence that instantiates another within an actual argument is an edge
-        // between them, and any cycle of such edges and of instances within declarations
-        // is an error [16.8], so keep walking through the instance being expanded.
-        if (currInst->argExpansionLoc && symbol.kind != SymbolKind::Sequence)
+        // is nothing further to check.
+        if (currInst->argExpansionLoc)
             currInst = currInst->argDetails;
         else {
             SLANG_ASSERT(currInst->prevContext);
             currInst = currInst->prevContext->assertionInstance;
+        }
+    }
+
+    // An instance of one named sequence that instantiates another within an actual
+    // argument is also an edge between them, and any cycle of edges is an error [16.8].
+    // Find such cycles by walking through the instances whose arguments are being
+    // expanded, unless they are allowed by a compatibility option.
+    if (symbol.kind == SymbolKind::Sequence &&
+        !comp.hasFlag(CompilationFlags::AllowRecursiveSequenceArgs)) {
+        for (currInst = context.assertionInstance; currInst;
+             currInst = currInst->prevContext->assertionInstance) {
+            if (currInst->symbol == &symbol) {
+                context.addDiag(diag::RecursiveSequenceArg, range) << symbol.name;
+                return badExpr(comp, nullptr);
+            }
+            SLANG_ASSERT(currInst->prevContext);
         }
     }
 

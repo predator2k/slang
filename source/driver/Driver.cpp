@@ -386,6 +386,9 @@ void Driver::addStandardArgs() {
     addCompFlag(CompilationFlags::RelaxArrayStateConversions, "--relax-array-state-conversions",
                 "Allow assignments between unpacked arrays whose element types are equivalent "
                 "except for four-statedness, such as 'bit [7:0] a[4]' and 'logic [7:0] b[4]'");
+    addCompFlag(CompilationFlags::AllowRecursiveSequenceArgs, "--allow-recursive-sequence-args",
+                "Allow a named sequence to be instantiated within an actual argument of an "
+                "instance that depends on it, such as 's(a, s(b, c))'");
 
     cmdLine.setGroup("Actions");
     addCompFlag(CompilationFlags::LintMode, "--lint-only",
