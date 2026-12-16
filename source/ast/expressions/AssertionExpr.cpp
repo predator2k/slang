@@ -864,8 +864,7 @@ AssertionExpr::NondegeneracyCheckResult SequenceConcatExpr::checkNondegeneracyIm
             }
 
             // (seq ##0 empty) does not result in a match.
-            if (rightNondegenSt.has(NondegeneracyStatus::AcceptsOnlyEmpty) &&
-                !structuralNoMatch) {
+            if (rightNondegenSt.has(NondegeneracyStatus::AcceptsOnlyEmpty) && !structuralNoMatch) {
                 setNoMatchRange();
             }
         }
